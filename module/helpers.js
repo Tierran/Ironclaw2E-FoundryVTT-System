@@ -1326,14 +1326,17 @@ export async function popupConfirmationBox(title, message, button, { localize = 
  * @param {string} options.content The HTML content of the dialog
  * @param {string} [options.label] The confirm button's label, localized if it is a translation key
  * @param {string} [options.focus] Name of the input to focus when the dialog opens
+ * @param {string} [options.cancelLabel] The cancel button's label, localized if it is a translation key
  * @param {boolean} [options.defaultCancel] Whether the cancel button is the default instead of the confirm button
+ * @param {number} [options.width] Width of the dialog window, left to Foundry's default if not given
  * @param {function(HTMLFormElement): object} [options.read] Reads the result from the form, defaults to all of its fields as an object
  * @returns {Promise<object|null>} The result of the read, or null if cancelled or closed
  */
-export async function popupDialogForm({ title, content, label = "ironclaw2e.dialog.roll", focus = "", defaultCancel = false, read = null } = {}) {
+export async function popupDialogForm({ title, content, label = "ironclaw2e.dialog.roll", cancelLabel = "ironclaw2e.dialog.cancel", focus = "", defaultCancel = false, width = null, read = null } = {}) {
     read ??= form => new foundry.applications.ux.FormDataExtended(form).object;
     const data = await foundry.applications.api.DialogV2.wait({
         window: { title },
+        position: (width ? { width } : {}),
         content,
         buttons: [{
             action: "confirm",
@@ -1344,7 +1347,7 @@ export async function popupDialogForm({ title, content, label = "ironclaw2e.dial
         }, {
             action: "cancel",
             icon: "fas fa-times",
-            label: "ironclaw2e.dialog.cancel",
+            label: cancelLabel,
             default: defaultCancel
         }],
         render: (event, dialog) => { if (focus) dialog.element.querySelector(`[name="${focus}"]`)?.focus(); },

@@ -1,4 +1,4 @@
-import { findActorToken, findInItems, findTotalDice, formDicePoolField, getSpeakerActor, getTokenFromSpeaker, parseFractionalNumber, popupConfirmationBox, reduceDiceStringSet } from "../helpers.js";
+import { findActorToken, findInItems, findTotalDice, formDicePoolField, getSpeakerActor, getTokenFromSpeaker, parseFractionalNumber, popupConfirmationBox, popupDialogForm, reduceDiceStringSet } from "../helpers.js";
 import { parseSingleDiceString } from "../helpers.js";
 import { makeCompareReady } from "../helpers.js";
 import { reformDiceString } from "../helpers.js";
@@ -1449,35 +1449,14 @@ export class Ironclaw2EItem extends Item {
         ChatMessage.applyRollMode(chatData, game.settings.get("core", "rollMode"));
 
         if (confirmSend) {
-            let confirmed = false;
-            let dlog = new Dialog({
-                title: game.i18n.format("ironclaw2e.dialog.chatInfo.itemInfo.title", { "name": item.name }),
-                content: `
-     <form>
-      <h1>${game.i18n.format("ironclaw2e.dialog.chatInfo.itemInfo.header", { "name": item.name })}</h1>
-     </form>
-     `,
-                buttons: {
-                    one: {
-                        icon: '<i class="fas fa-check"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.send"),
-                        callback: () => confirmed = true
-                    },
-                    two: {
-                        icon: '<i class="fas fa-times"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.cancel"),
-                        callback: () => confirmed = false
-                    }
-                },
-                default: "one",
-                render: html => { },
-                close: html => {
-                    if (confirmed) {
-                        CONFIG.ChatMessage.documentClass.create(chatData);
-                    }
-                }
+            const confirmed = await popupDialogForm({
+                "title": game.i18n.format("ironclaw2e.dialog.itemInfo.title", { "name": item.name }),
+                "content": `<div class="ironclaw2e ironclaw2e-dialog"><p class="dialog-message">${game.i18n.format("ironclaw2e.dialog.itemInfo.header", { "name": Handlebars.escapeExpression(item.name) })}</p></div>`,
+                "label": "ironclaw2e.dialog.send"
             });
-            dlog.render(true);
+            if (confirmed) {
+                CONFIG.ChatMessage.documentClass.create(chatData);
+            }
         } else {
             CONFIG.ChatMessage.documentClass.create(chatData);
         }
@@ -1580,65 +1559,36 @@ export class Ironclaw2EItem extends Item {
      * Resolve a resisted attack by giving it the opposition's resist successes, from which it can calculate damage
      */
     async resolveResistedAttack(message) {
-        let confirmed = false;
-        let forceSlaying = false;
         const success = message.getFlag("ironclaw2e", "resistSuccess");
         const successes = message.getFlag("ironclaw2e", "resistSuccessCount");
         const isSlaying = this.system.effectsSplit?.includes("slaying") ?? false;
 
-        let resolvedopfor = new Promise((resolve) => {
-            let dlog = new Dialog({
-                title: game.i18n.localize("ironclaw2e.dialog.resistResolve.title"),
-                content: `
-     <form class="ironclaw2e">
-      <div class="form-group">
-       <span class="small-label">${game.i18n.localize("ironclaw2e.dialog.resistResolve.successes")}: ${successes}</span>
-      </div>
-      <div class="form-group">
-       <span class="small-text">${success ? "" : game.i18n.localize("ironclaw2e.dialog.resistResolve.tiedMessage")}</span>
-      </div>
-      <div class="form-group">
-       <label class="normal-label" for="opfor">${game.i18n.localize("ironclaw2e.dialog.resistResolve.opposing")}:</label>
-	   <input id="opfor" name="opfor" value="" onfocus="this.select();"></input>
-      </div>
-      ${!isSlaying /* A bit confusing-looking, but simply, only add this part if the weapon isn't already a slaying weapon*/ ? `
-      <div class="form-group">
-        <label class="normal-label">${game.i18n.localize("ironclaw2e.dialog.resistResolve.slaying")}</label>
-        <input type="checkbox" id="slaying" name="slaying" value="1"></input>
-      </div>
-      ` : ""}
-     </form>
-     `,
-                buttons: {
-                    one: {
-                        icon: '<i class="fas fa-check"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.resolve"),
-                        callback: () => confirmed = true
-                    },
-                    two: {
-                        icon: '<i class="fas fa-times"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.cancel"),
-                        callback: () => confirmed = false
-                    }
-                },
-                default: "one",
-                render: html => { document.getElementById("opfor").focus(); },
-                close: html => {
-                    if (confirmed) {
-                        let OPFOR = html.find('[name=opfor]')[0].value;
-                        let opposing = 0; if (OPFOR.length > 0) opposing = parseInt(OPFOR);
-                        let SLAYING = html.find('[name=slaying]')[0];
-                        forceSlaying = SLAYING?.checked ?? false;
-                        resolve(opposing);
-                    } else {
-                        resolve(null);
-                    }
-                }
-            }, { focus: false });
-            dlog.render(true);
+        const slayingPart = `
+         <div class="form-group">
+          <label>${game.i18n.localize("ironclaw2e.dialog.resistResolve.slaying")}</label>
+          <input type="checkbox" name="slaying" />
+         </div>`;
+        const content = `
+        <div class="ironclaw2e ironclaw2e-dialog">
+         <p class="dialog-message">${game.i18n.localize("ironclaw2e.dialog.resistResolve.successes")}: ${successes}</p>
+         ${success ? "" : `<p class="dialog-note">${game.i18n.localize("ironclaw2e.dialog.resistResolve.tiedMessage")}</p>`}
+         <div class="form-group">
+          <label>${game.i18n.localize("ironclaw2e.dialog.resistResolve.opposing")}</label>
+          <input type="number" class="dialog-number" name="opfor" value="" step="1" onfocus="this.select();" />
+         </div>
+         ${isSlaying ? "" : slayingPart /* Only offer the slaying checkbox if the weapon isn't already a slaying weapon */}
+        </div>`;
+
+        const data = await popupDialogForm({
+            "title": game.i18n.localize("ironclaw2e.dialog.resistResolve.title"),
+            content,
+            "label": "ironclaw2e.dialog.resolve",
+            "focus": "opfor",
+            "read": form => ({ "opposing": parseInt(form.elements.opfor.value) || 0, "slaying": form.elements.slaying?.checked ?? false })
         });
-        let opposingsuccesses = await resolvedopfor;
-        if (opposingsuccesses === null) return; // Return out if the user just cancels the prompt
+        if (!data) return; // Return out if the user just cancels the prompt
+        const opposingsuccesses = data.opposing;
+        const forceSlaying = data.slaying;
 
         const isCounter = message.getFlag("ironclaw2e", "hangingAttack") === "counter";
         if (isCounter) await message.setFlag("ironclaw2e", "counterResolved", true); // Stop the automatic counter resolution from posting it again
@@ -2228,7 +2178,7 @@ export class Ironclaw2EItem extends Item {
     /**
      * Pop up a dialog box to pick what way to use a weapon
      */
-    popupWeaponRollType() {
+    async popupWeaponRollType() {
         if (!this.isWeaponLike)
             return console.error("Tried to popup a weapon roll question a non-weapon item: " + this);
 
@@ -2238,7 +2188,7 @@ export class Ironclaw2EItem extends Item {
 
         // If the weapon has been marked to exhaust a gift, but no such gift is found, pop a warning
         if (itemSys.exhaustGift && !exhaust) {
-            ui.notifications.warn(game.i18n.format("ironclaw2e.ui.weaponGiftExhaustFailure", { "name": item.name, "gift": system.exhaustGiftName, "actor": this.actor.name }));
+            ui.notifications.warn(game.i18n.format("ironclaw2e.ui.weaponGiftExhaustFailure", { "name": item.name, "gift": itemSys.exhaustGiftName, "actor": this.actor.name }));
         }
 
         // Check if the weapon has an auto-exhaust gift and whether all possible uses would exhaust the gift
@@ -2251,75 +2201,35 @@ export class Ironclaw2EItem extends Item {
             }
         }
 
-        let first = null;
-        let constructionstring = `<div class="form-group">
-	   <div class="form-group">`;
+        const rollTypes = [
+            { "allowed": itemSys.canAttack, "value": 0, "label": "ironclaw2e.attack" },
+            { "allowed": itemSys.canSpark, "value": 1, "label": "ironclaw2e.spark" },
+            { "allowed": itemSys.canDefend, "value": 2, "label": "ironclaw2e.parry" },
+            { "allowed": itemSys.canCounter, "value": 3, "label": "ironclaw2e.counter" },
+            { "allowed": itemSys.canGiftRoll, "value": 4, "label": "ironclaw2e.giftRoll" }
+        ].filter(x => x.allowed);
+        const radios = rollTypes.map((x, index) => `
+          <label class="dialog-choice">
+           <input type="radio" name="weapon" value="${x.value}" ${index === 0 ? "checked" : ""} />
+           <span>${game.i18n.localize(x.label)}</span>
+          </label>`).join("");
 
-        if (itemSys.canAttack) {
-            constructionstring += `<label>${game.i18n.localize("ironclaw2e.attack")}:</label>
-	    <input type="radio" id="attack" name="weapon" value="0" ${first ? "" : "checked"}></input>`;
-            first = first || "attack";
-        }
-        if (itemSys.canSpark) {
-            constructionstring += `<label>${game.i18n.localize("ironclaw2e.spark")}:</label>
-	    <input type="radio" id="spark" name="weapon" value="1" ${first ? "" : "checked"}></input>`;
-            first = first || "spark";
-        }
-        if (itemSys.canDefend) {
-            constructionstring += `<label>${game.i18n.localize("ironclaw2e.parry")}:</label>
-	    <input type="radio" id="defend" name="weapon" value="2" ${first ? "" : "checked"}></input>`;
-            first = first || "defend";
-        }
-        if (itemSys.canCounter) {
-            constructionstring += `<label>${game.i18n.localize("ironclaw2e.counter")}:</label>
-	    <input type="radio" id="counter" name="weapon" value="3" ${first ? "" : "checked"}></input>`;
-            first = first || "counter";
-        }
-        if (itemSys.canGiftRoll) {
-            constructionstring += `<label>${game.i18n.localize("ironclaw2e.giftRoll")}:</label>
-	    <input type="radio" id="giftroll" name="weapon" value="4" ${first ? "" : "checked"}></input>`;
-            first = first || "giftroll";
-        }
+        const speaker = getMacroSpeaker(this.actor);
+        const content = `
+        <div class="ironclaw2e ironclaw2e-dialog">
+         <p class="dialog-message">${game.i18n.format("ironclaw2e.dialog.weaponRoll.header", { "item": Handlebars.escapeExpression(this.name), "actor": Handlebars.escapeExpression(this.actor?.name ?? "") })}</p>
+         <div class="dialog-choices">${radios}</div>
+        </div>`;
 
-        constructionstring += `
-	   </div>
-      </div>`;
-
-        let confirmed = false;
-        let speaker = getMacroSpeaker(this.actor);
-        let dlog = new Dialog({
-            title: game.i18n.format("ironclaw2e.dialog.weaponRoll.title", { "name": speaker.alias }),
-            content: `
-     <form>
-      <h1>${game.i18n.format("ironclaw2e.dialog.weaponRoll.header", { "item": this.name, "actor": this.actor?.name })}</h1>
-      ${constructionstring}
-     </form>
-     `,
-            buttons: {
-                one: {
-                    icon: '<i class="fas fa-check"></i>',
-                    label: game.i18n.localize("ironclaw2e.dialog.pick"),
-                    callback: () => confirmed = true
-                },
-                two: {
-                    icon: '<i class="fas fa-times"></i>',
-                    label: game.i18n.localize("ironclaw2e.dialog.cancel"),
-                    callback: () => confirmed = false
-                }
-            },
-            default: "one",
-            render: html => { document.getElementById(first).focus(); },
-            close: html => {
-                if (confirmed) {
-                    const directroll = checkQuickModifierKey();
-                    let typestring = html.find('input[name=weapon]:checked')[0].value;
-                    let rolltype = 0; if (typestring.length !== 0) rolltype = parseInt(typestring);
-                    if (Number.isInteger(rolltype)) {
-                        this._itemRollSelection(rolltype, directroll);
-                    }
-                }
-            }
-        }, { focus: false });
-        dlog.render(true);
+        const data = await popupDialogForm({
+            "title": game.i18n.format("ironclaw2e.dialog.weaponRoll.title", { "name": speaker.alias }),
+            content,
+            "label": "ironclaw2e.dialog.pick",
+            "focus": "weapon",
+            "read": form => ({ "rolltype": parseInt(form.querySelector("input[name=weapon]:checked")?.value), "directroll": checkQuickModifierKey() })
+        });
+        if (data && Number.isInteger(data.rolltype)) {
+            this._itemRollSelection(data.rolltype, data.directroll);
+        }
     }
 }
