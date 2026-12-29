@@ -1,6 +1,6 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div class="sheet-content">
     <header class="sheet-header">
-        <img class="profile-img" src="{{item.img}}" data-edit="img" title="{{item.name}}" />
+        <img class="profile-img" src="{{item.img}}" data-action="editImage" data-edit="img" title="{{item.name}}" />
         <div class="header-fields">
             <h1 class="charname"><input name="name" type="text" value="{{item.name}}" placeholder="Name" /></h1>
             <div class="flexrow flex-group-center flex-tight">
@@ -18,10 +18,10 @@
 
     {{!-- Sheet Tab Navigation --}}
     <nav class="sheet-tabs tabs" data-group="primary">
-        <a class="item" data-tab="description">Description</a>
-        <a class="item" data-tab="attributes">Attributes</a>
-        <a class="item" data-tab="rollresults">Station Results</a>
-        {{#if showDirectoryOptions}}<a class="item" data-tab="special">Advanced Settings</a>{{/if}}
+        <a class="item" data-action="tab" data-group="primary" data-tab="description">Description</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="attributes">Attributes</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="rollresults">Station Results</a>
+        {{#if showDirectoryOptions}}<a class="item" data-action="tab" data-group="primary" data-tab="special">Advanced Settings</a>{{/if}}
     </nav>
 
     {{!-- Sheet Body --}}
@@ -29,7 +29,7 @@
 
         {{!-- Description Tab --}}
         <div class="tab description" data-group="primary" data-tab="description">
-            {{editor richDescription target="system.description" button=true editable=editable engine=sheetEngine}}
+            <prose-mirror name="system.description" value="{{system.description}}" toggled data-document-uuid="{{itemUuid}}" {{#unless editable}}disabled{{/unless}}>{{{richDescription}}}</prose-mirror>
         </div>
 
         {{!-- Attributes Tab --}}
@@ -126,7 +126,7 @@
                 {{#if showDirectoryOptions}}
                 <div>
                     <h3 class="normal-label flex-center">GM Directory Settings</h3>
-                    <div class="rollable copy-all-aspects flex-group-center">
+                    <div class="rollable copy-all-aspects flex-group-center" data-action="copyAllAspects">
                         <span class="normal-label">Copy Station to every Station with same name</span>
                     </div>
                 </div>
@@ -135,4 +135,4 @@
             </div>
         </div>
     </section>
-</form>
+</div>

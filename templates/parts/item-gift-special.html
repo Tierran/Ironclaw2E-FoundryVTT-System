@@ -2,16 +2,16 @@
     {{#if showDirectoryOptions}}
     <div>
         <h2 class="normal-label flex-center">GM Directory Settings</h2>
-        <div class="rollable copy-special-settings flex-group-center">
+        <div class="rollable copy-special-settings flex-group-center" data-action="copySpecialSettings">
             <span class="normal-label">Copy Special Settings to every Gift with same name</span>
         </div>
-        <div class="rollable copy-all-aspects flex-group-center">
+        <div class="rollable copy-all-aspects flex-group-center" data-action="copyAllAspects">
             <span class="normal-label">Copy entire Gift to every Gift with same name</span>
         </div>
     </div>
     <div style="min-height: 1em"></div>
     {{/if}}
-    <div class="rollable add-new-special flex-group-center">
+    <div class="rollable add-new-special flex-group-center" data-action="addSpecial">
         <span class="normal-label">Add new Special Setting</span>
     </div>
     <div class="flexcol">
@@ -21,7 +21,7 @@
                 <select style="width: 90%" class="change-setting-mode">
                     {{selectOptions ../selectables.giftOptions selected=special.settingMode localize=false}}
                 </select>
-                <a style="width: 10%" class="rollable delete-special-option" title="Delete Special Option"><i class="fas fa-trash"></i></a>
+                <a style="width: 10%" class="rollable delete-special-option" data-action="deleteSpecial" title="Delete Special Option"><i class="fas fa-trash"></i></a>
             </h4>
             <div class="applicability-configuration flexcol">
                 <h4 class="header-label">Applicability Configuration</h4>

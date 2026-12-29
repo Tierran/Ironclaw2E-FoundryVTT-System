@@ -1,6 +1,6 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div class="sheet-content">
     <header class="sheet-header">
-        <img class="profile-img" src="{{item.img}}" data-edit="img" title="{{item.name}}" />
+        <img class="profile-img" src="{{item.img}}" data-action="editImage" data-edit="img" title="{{item.name}}" />
         <div class="header-fields">
             <h1 class="charname"><input name="name" type="text" value="{{item.name}}" placeholder="Name" /></h1>
             <div class="flexrow flex-group-center flex-tight">
@@ -14,9 +14,9 @@
 
     {{!-- Sheet Tab Navigation --}}
     <nav class="sheet-tabs tabs" data-group="primary">
-        <a class="item" data-tab="description">Description</a>
-        <a class="item" data-tab="attributes">Attributes</a>
-        <a class="item" data-tab="special">Advanced Settings</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="description">Description</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="attributes">Attributes</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="special">Advanced Settings</a>
     </nav>
 
     {{!-- Sheet Body --}}
@@ -24,7 +24,7 @@
 
         {{!-- Description Tab --}}
         <div class="tab description" data-group="primary" data-tab="description">
-            {{editor richDescription target="system.description" button=true editable=editable engine=sheetEngine}}
+            <prose-mirror name="system.description" value="{{system.description}}" toggled data-document-uuid="{{itemUuid}}" {{#unless editable}}disabled{{/unless}}>{{{richDescription}}}</prose-mirror>
         </div>
 
         {{!-- Attributes Tab --}}
@@ -35,11 +35,11 @@
         {{!-- Specials Tab --}}
         <div class="tab special" data-group="primary" data-tab="special">
             {{#if editable}}
-            <div class="rollable convert-to-magic flex-group-center" title="Turn this gift into a Magic Gift, keeping all of its gift settings">
+            <div class="rollable convert-to-magic flex-group-center" data-action="convertToMagic" title="Turn this gift into a Magic Gift, keeping all of its gift settings">
                 <span class="normal-label"><i class="fas fa-wand-sparkles"></i> Convert to Magic Gift</span>
             </div>
             {{/if}}
             {{> 'systems/ironclaw2e/templates/parts/item-gift-special.html'}}
         </div>
     </section>
-</form>
+</div>
