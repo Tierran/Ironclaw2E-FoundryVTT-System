@@ -42,7 +42,6 @@ import { CoinageSettingsConfig } from "./config.js";
 import { ConditionSettingsConfig } from "./condition-config.js";
 import { IronclawDetectionModes, IronclawVisionModes } from "./canvas.js";
 
-import { IronclawActorTour, IronclawConfigTour, IronclawGiftTour, IronclawItemTour } from "./tours.js";
 import { IronclawDocumentationViewer } from "./documentation.js";
 const { ActorSheet, ItemSheet } = foundry.appv1.sheets;
 const { Actors, Items } = foundry.documents.collections;
@@ -189,9 +188,6 @@ Hooks.once('init', function () {
 });
 
 Hooks.once('setup', function () {
-    // Tours registeration
-    registerIronclawTours();
-
     // Enhanced Terrain Layer check
     const etlActive = game.modules.get("enhanced-terrain-layer")?.active === true;
     game.ironclaw2e.useETLElevation = etlActive;
@@ -688,26 +684,6 @@ function registerClientSettings() {
         config: true,
         choices: TokenExtenderOptions.buttonOptions
     });
-}
-
-/* -------------------------------------------- */
-/*  Tours Registers                             */
-/* -------------------------------------------- */
-
-/**
- * Separate function to register system tours
- * @private
- */
-async function registerIronclawTours() {
-    try {
-        game.tours.register("ironclaw2e", "ironclawSettings", await IronclawConfigTour.fromJSON("systems/ironclaw2e/tours/ironclaw-settings.json"));
-        game.tours.register("ironclaw2e", "ironclawActorSheet", await IronclawActorTour.fromJSON("systems/ironclaw2e/tours/ironclaw-character-sheet.json"));
-        game.tours.register("ironclaw2e", "ironclawWeaponSheet", await IronclawItemTour.fromJSON("systems/ironclaw2e/tours/ironclaw-weapon-sheet.json"));
-        game.tours.register("ironclaw2e", "ironclawGiftSheet", await IronclawGiftTour.fromJSON("systems/ironclaw2e/tours/ironclaw-gift-sheet.json"));
-    }
-    catch (err) {
-        console.error(err);
-    }
 }
 
 /* -------------------------------------------- */

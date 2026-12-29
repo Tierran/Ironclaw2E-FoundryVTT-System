@@ -15,6 +15,7 @@
  - Fixed a weapon that is set to exhaust a missing gift throwing an error instead of warning about the missing gift
  - The World Settings, Coinage Settings and Wildcard Template Settings menus and the README/Changelog viewer now use Foundry's newer window style (ApplicationV2), with the save buttons in a footer that stays visible while scrolling
  - The Coinage Settings reset button now keeps the menu open and shows the default values instead of closing it
+ - Removed the system's Tours (settings, character sheet, weapon sheet and gift sheet), which no longer worked on current Foundry
 
 ### 14.0.3
  - Fixed weapon effect conditions (e.g. Grappled) showing as "undefined" on the damage card and not being added through the soak buttons
