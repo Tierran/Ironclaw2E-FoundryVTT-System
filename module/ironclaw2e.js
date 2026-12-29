@@ -43,8 +43,6 @@ import { ConditionSettingsConfig } from "./condition-config.js";
 import { IronclawDetectionModes, IronclawVisionModes } from "./canvas.js";
 
 import { IronclawDocumentationViewer } from "./documentation.js";
-const { ActorSheet } = foundry.appv1.sheets;
-const { Actors } = foundry.documents.collections;
 const { DocumentSheetConfig } = foundry.applications.apps;
 
 /* -------------------------------------------- */
@@ -116,8 +114,7 @@ Hooks.once('init', function () {
     CONFIG.time.roundTime = 6;
 
     // Register sheet application classes
-    Actors.unregisterSheet("core", ActorSheet);
-    Actors.registerSheet("ironclaw2e", Ironclaw2EActorSheet, { makeDefault: true });
+    DocumentSheetConfig.registerSheet(Actor, "ironclaw2e", Ironclaw2EActorSheet, { makeDefault: true });
     DocumentSheetConfig.registerSheet(Item, "ironclaw2e", Ironclaw2EItemSheet, { makeDefault: true });
 
     // Register a version number that was used last time to allow determining if a new version is being used, world-scope for system function updates

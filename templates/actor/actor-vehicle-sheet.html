@@ -1,10 +1,10 @@
-<form class="{{cssClass}} flexcol" autocomplete="off">
+<div class="sheet-content flexcol">
 
     {{!-- Sheet Header --}}
     <header class="sheet-header">
         <div class="flexcol">
             <div class="flexrow">
-                <img class="profile-img" src="{{actor.img}}" data-edit="img" title="{{actor.name}}" height="100" width="100" />
+                <img class="profile-img" src="{{actor.img}}" data-action="editImage" data-edit="img" title="{{actor.name}}" height="100" width="100" />
                 <div class="header-fields">
                     <h1 class="charname"><input name="name" type="text" value="{{actor.name}}" placeholder="Name" /></h1>
                     <div class="traits grid grid-3col grid-minimal">
@@ -42,10 +42,10 @@
                 </div>
             </div>
             <div class="flexrow flex-center">
-                <div class="rollable roll-order flex-group-center">
+                <div class="rollable roll-order flex-group-center" data-action="orderRoll">
                     <span class="normal-label">{{localize "ironclaw2e.sheets.actor.openDicePool"}}</span>
                 </div>
-                <div class="rollable roll-damage flex-group-center">
+                <div class="rollable roll-damage flex-group-center" data-action="damageRoll">
                     <span class="normal-label">{{localize "ironclaw2e.sheets.actor.applyDamage"}}</span>
                 </div>
             </div>
@@ -54,12 +54,12 @@
 
     {{!-- Sheet Tab Navigation --}}
     <nav class="sheet-tabs tabs" data-group="primary">
-        <a class="item" data-tab="description">{{localize "ironclaw2e.sheets.actor.description"}}</a>
-        <a class="item" data-tab="details">{{localize "ironclaw2e.sheets.actor.vehicleDetails.title"}}</a>
-        <a class="item" data-tab="stations">{{localize "ironclaw2e.sheets.actor.stations.title"}}</a>
-        <a class="item" data-tab="battlestats">{{localize "ironclaw2e.sheets.actor.battleStatistics"}}</a>
-        <a class="item" data-tab="statuseffects">{{localize "ironclaw2e.sheets.actor.status.title"}}</a>
-        <a class="item" data-tab="items">{{localize "ironclaw2e.sheets.actor.vehicle.cargo"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="description">{{localize "ironclaw2e.sheets.actor.description"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="details">{{localize "ironclaw2e.sheets.actor.vehicleDetails.title"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="stations">{{localize "ironclaw2e.sheets.actor.stations.title"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="battlestats">{{localize "ironclaw2e.sheets.actor.battleStatistics"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="statuseffects">{{localize "ironclaw2e.sheets.actor.status.title"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="items">{{localize "ironclaw2e.sheets.actor.vehicle.cargo"}}</a>
     </nav>
 
     {{!-- Sheet Body --}}
@@ -83,7 +83,7 @@
                     </div>
                 </div>
             </div>
-            <div style="height:calc(100% - 60px)">{{editor richDescription target="system.description" button=true editable=editable engine=sheetEngine}}</div>
+            <div style="height:calc(100% - 60px)"><prose-mirror name="system.description" value="{{system.description}}" toggled data-document-uuid="{{actorUuid}}" {{#unless editable}}disabled{{/unless}}>{{{richDescription}}}</prose-mirror></div>
         </div>
 
         {{!-- Details Tab --}}
@@ -112,5 +112,4 @@
         </div>
 
     </section>
-</form>
-
+</div>

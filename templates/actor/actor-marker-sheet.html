@@ -1,10 +1,10 @@
-<form class="{{cssClass}} flexcol" autocomplete="off">
+<div class="sheet-content flexcol">
 
     {{!-- Sheet Header --}}
     <header class="sheet-header">
         <div class="flexcol">
             <div class="flexrow">
-                <img class="profile-img" src="{{actor.img}}" data-edit="img" title="{{actor.name}}" height="100" width="100" />
+                <img class="profile-img" src="{{actor.img}}" data-action="editImage" data-edit="img" title="{{actor.name}}" height="100" width="100" />
                 <div class="header-fields">
                     <h1 class="charname"><input name="name" type="text" value="{{actor.name}}" placeholder="Name" /></h1>
                     {{!-- The grid classes are defined in scss/global/_grid.scss. To use, use both the "grid" and "grid-Ncol" class where "N" can be any number from 1 to 12 and will create that number of columns.  --}}
@@ -22,7 +22,7 @@
 
     {{!-- Sheet Tab Navigation --}}
     <nav class="sheet-tabs tabs" data-group="primary">
-        <a class="item" data-tab="description">Description</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="description">Description</a>
     </nav>
 
     {{!-- Sheet Body --}}
@@ -30,9 +30,8 @@
 
         {{!-- Description Tab --}}
         <div class="tab description" data-group="primary">
-            {{editor richDescription target="system.description" button=true editable=editable engine=sheetEngine}}
+            <prose-mirror name="system.description" value="{{system.description}}" toggled data-document-uuid="{{actorUuid}}" {{#unless editable}}disabled{{/unless}}>{{{richDescription}}}</prose-mirror>
         </div>
 
     </section>
-</form>
-
+</div>

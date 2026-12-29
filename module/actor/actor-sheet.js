@@ -4,53 +4,87 @@ import { getBaseConditionIronclaw, setTargetConditionQuota } from "../conditions
 import { hasConditionsIronclaw } from "../conditions.js";
 import { Ironclaw2EItem } from "../item/item.js";
 import { AoETemplateIronclaw } from "../aoe-template.js";
-const { ActorSheet } = foundry.appv1.sheets;
+import { LIGHT_THEME_CLASSES } from "../theme.js";
+const { HandlebarsApplicationMixin } = foundry.applications.api;
+const { ActorSheetV2 } = foundry.applications.sheets;
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
 
 /**
- * Extend the basic ActorSheet
- * @extends {ActorSheet}
+ * Make an AppV2 action handler that calls the sheet's own instance method, so subclasses can still override the methods
+ * @param {string} method The name of the sheet method to call with the event and the clicked element
+ * @returns {function(Event, HTMLElement)}
  */
-export class Ironclaw2EActorSheet extends ActorSheet {
+const sheetAction = method => function (event, target) { return this[method](event, target); };
+
+/**
+ * The Ironclaw actor sheet, one template per actor type
+ * @extends {ActorSheetV2}
+ */
+export class Ironclaw2EActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
+
+    static DEFAULT_OPTIONS = {
+        classes: ["ironclaw2e", "sheet", "actor", ...LIGHT_THEME_CLASSES],
+        position: { width: 800, height: 720 },
+        window: { resizable: true },
+        form: { submitOnChange: true },
+        actions: {
+            itemCreate: sheetAction("_onItemCreate"),
+            itemEdit: sheetAction("_onItemEdit"),
+            itemDelete: sheetAction("_onItemDelete"),
+            orderRoll: sheetAction("_onOrderRoll"),
+            initRoll: sheetAction("_onInitRoll"),
+            sprintRoll: sheetAction("_onSprintRoll"),
+            itemRoll: sheetAction("_onItemRoll"),
+            toggleSpellAttacks: sheetAction("_onToggleSpellAttacks"),
+            itemChangeStat: sheetAction("_onItemChangeStat"),
+            soakRoll: sheetAction("_onSoakRoll"),
+            defenseRoll: sheetAction("_onDefenseRoll"),
+            rallyRoll: sheetAction("_onRallyRoll"),
+            encumbranceChange: sheetAction("_onEncumbranceChange"),
+            damageRoll: sheetAction("_onDamageRoll"),
+            fireRoll: sheetAction("_onFireRoll"),
+            visionRoll: sheetAction("_onVisionRoll"),
+            effectsReset: sheetAction("_onEffectsReset"),
+            effectsAdd: sheetAction("_onEffectsAdd"),
+            effectsDelete: sheetAction("_onEffectsDelete"),
+            itemInfo: sheetAction("_onItemInfo")
+        }
+    };
+
+    /** The template is picked per actor type in _configureRenderParts */
+    static PARTS = {
+        sheet: { template: "systems/ironclaw2e/templates/actor/actor-character-sheet.html", scrollable: [".sheet-body"] }
+    };
+
+    /** The tab every actor sheet starts on */
+    static INITIAL_TAB = "battlestats";
 
     /** @override */
-    static get defaultOptions() {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            classes: ["ironclaw2e", "sheet", "actor"],
-            width: 800,
-            height: 720,
-            tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "battlestats" }]
-        });
-    }
-
-    /** @override */
-    get template() {
-        const path = "systems/ironclaw2e/templates/actor";
-
-        return `${path}/actor-${this.actor.type}-sheet.html`;
+    _configureRenderParts(options) {
+        const parts = super._configureRenderParts(options);
+        parts.sheet.template = `systems/ironclaw2e/templates/actor/actor-${this.actor.type}-sheet.html`;
+        return parts;
     }
 
     /* -------------------------------------------- */
 
     /** @override */
-    async getData() {
-        const baseData = super.getData();
-        baseData.dtypes = ["String", "Number", "Boolean"];
+    async _prepareContext(options) {
+        const editable = this.isEditable;
+        const actorData = this.actor.toObject(false);
 
         let sheetData = {};
-        // Insert the basics
-        sheetData.actor = baseData.data;
-        sheetData.items = baseData.items;
+        // Insert the basics, with the derived data included like the old sheets had
+        sheetData.actor = actorData;
+        sheetData.items = actorData.items;
+        sheetData.items.sort((a, b) => (a.sort || 0) - (b.sort || 0));
 
         // Insert necessary misc data
-        sheetData.options = baseData.options;
-        sheetData.cssClass = baseData.cssClass;
-        sheetData.editable = baseData.editable;
-        sheetData.limited = baseData.limited;
-        sheetData.title = baseData.title;
-        sheetData.dtypes = baseData.dtypes;
-        sheetData.sheetEngine = "prosemirror";
+        sheetData.editable = editable;
+        sheetData.limited = this.actor.limited;
+        sheetData.owner = this.actor.isOwner;
         sheetData.isGM = game.user.isGM;
+        sheetData.actorUuid = this.actor.uuid;
 
         // Prepare items
         if (this.actor.type === 'character') {
@@ -67,21 +101,20 @@ export class Ironclaw2EActorSheet extends ActorSheet {
         }
 
         // Grab the actual template data and effects
-        sheetData.system = baseData.data.system;
-        sheetData.effects = baseData.effects;
+        sheetData.system = actorData.system;
+        sheetData.effects = actorData.effects;
 
         // Prepare the description / biography editor
-        sheetData.richDescription = await TextEditor.enrichHTML(sheetData.system.description, { async: true, secrets: sheetData.editable });
+        sheetData.richDescription = await TextEditor.enrichHTML(sheetData.system.description, { secrets: editable, relativeTo: this.actor });
 
         // Add structural sheet stuff
-        sheetData.isFlying = baseData.data.system.isFlying === true;
+        sheetData.isFlying = actorData.system.isFlying === true;
         sheetData.templateHelp = this._prepateTemplateHelp(sheetData);
         let selectables = {
             "vehicleClasses": CommonSystemInfo.vehicleClasses, "draftLevels": CommonSystemInfo.vehicleDraftLevels
         };
         sheetData.selectables = selectables;
 
-        //console.log(sheetData);
         return sheetData;
     }
 
@@ -310,121 +343,144 @@ export class Ironclaw2EActorSheet extends ActorSheet {
     /* -------------------------------------------- */
 
     /** @override */
-    activateListeners(html) {
-        super.activateListeners(html);
+    async _onRender(context, options) {
+        // Item rows can be dragged, for macros and to other sheets; ActorSheetV2 binds the dragging to the draggable class
+        for (const li of this.element.querySelectorAll("li.item[data-item-id]")) li.classList.add("draggable");
+        await super._onRender(context, options);
+
+        // Open the remembered tab, or the default one if the remembered tab isn't on this sheet
+        const tabs = Array.from(this.element.querySelectorAll('.tabs [data-group="primary"][data-tab]'), x => x.dataset.tab);
+        if (tabs.length > 0) {
+            const tab = (tabs.includes(this.tabGroups.primary) ? this.tabGroups.primary : (tabs.includes(Ironclaw2EActorSheet.INITIAL_TAB) ? Ironclaw2EActorSheet.INITIAL_TAB : tabs[0]));
+            this.changeTab(tab, "primary", { force: true, updatePosition: false });
+        }
+
+        // Double-click info cards
+        for (const element of this.element.querySelectorAll(".roll-double-info-item")) {
+            element.addEventListener("dblclick", event => this._onItemInfo(event, event.currentTarget));
+        }
+        for (const element of this.element.querySelectorAll(".roll-double-info-cond")) {
+            element.addEventListener("dblclick", event => this._onConditionInfo(event, event.currentTarget));
+        }
 
         // Everything below here is only needed if the sheet is editable
-        if (!this.options.editable) return;
+        if (!this.isEditable) return;
 
-        // Add Inventory Item
-        html.find('.item-create').click(this._onItemCreate.bind(this));
-
-        // Update Inventory Item
-        html.find('.item-edit').click(ev => {
-            const li = $(ev.currentTarget).parents(".item");
-            const item = this.actor.items.get(li.data("itemId"));
-            item.sheet.render(true);
-        });
-
-        // Delete Inventory Item
-        html.find('.item-delete').click(ev => {
-            const li = $(ev.currentTarget).parents(".item");
-            const item = this.actor.items.get(li.data("itemId"));
-            item.delete();
-            li.slideUp(200, () => this.render(false));
-        });
-
-
-        // Rollable functions.
-        html.find('.roll-order').click(this._onOrderRoll.bind(this));
-        html.find('.roll-click').click(this._onRoll.bind(this));
-        html.find('.roll-init').click(this._onInitRoll.bind(this));
-        html.find('.roll-sprint').click(this._onSprintRoll.bind(this));
-        html.find('.roll-item').click(this._onItemRoll.bind(this));
-        html.find('.spell-attacks-toggle').click(this._onToggleSpellAttacks.bind(this));
-        html.find('.roll-item-change').click(this._onItemChangeStat.bind(this));
-        html.find('.roll-soak').click(this._onSoakRoll.bind(this));
-        html.find('.roll-defense').click(this._onDefenseRoll.bind(this));
-        html.find('.roll-rally').click(this._onRallyRoll.bind(this));
-        html.find('.roll-enc-effect').click(this._onEncumbranceChange.bind(this));
-        html.find('.roll-damage').click(this._onDamageRoll.bind(this));
-        html.find('.roll-onfire').click(this._onFireRoll.bind(this));
-        html.find('.roll-vision').click(this._onVisionRoll.bind(this));
-
-        html.find('.roll-effects-reset').click(this._onEffectsReset.bind(this));
-        html.find('.roll-effects-add').click(this._onEffectsAdd.bind(this));
-        html.find('.roll-effects-delete').click(this._onEffectsDelete.bind(this));
-
-        html.find('.roll-double-info-item').dblclick(this._onItemInfo.bind(this));
-        html.find('.item-send-chat').click(this._onItemInfo.bind(this));
-        html.find('.roll-double-info-cond').dblclick(this._onConditionInfo.bind(this));
-
-        html.find('.roll-career-dice-change').change(this._onChangeExtraCareerDice.bind(this));
-        html.find('.roll-effects-quota-change').change(this._onConditionQuotaChange.bind(this));
-
-        html.find('.vehicle-crew-reset').change(this._onVehicleCrewReset.bind(this));
-
-        // Drag events for macros.
-        if (this.actor.isOwner) {
-            let handler = ev => this._onDragStart(ev);
-            html.find('li.item').each((i, li) => {
-                if (li.classList.contains("inventory-header")) return;
-                li.setAttribute("draggable", true);
-                li.addEventListener("dragstart", handler, false);
-            });
-        }
-    }
-
-    /** @override */
-    async _onDropActor(event, data) {
-        if (!this.actor.isOwner) return false;
-        if (this.actor.type !== "vehicle") return false;
-
-        // Mooks from the directory can be dragged onto a vehicle as the default crew member
-        try {
-            const dropped = fromUuidSync(data.uuid);
-            if (dropped.type !== "mook") {
-                ui.notifications.info(game.i18n.format("ironclaw2e.ui.actorTypeMismatch", { mismatch: dropped.type }));
-                return false;
+        // Inputs that update something other than the actor itself, kept from also submitting the sheet form
+        const changeHandlers = {
+            ".roll-career-dice-change": this._onChangeExtraCareerDice,
+            ".roll-effects-quota-change": this._onConditionQuotaChange
+        };
+        for (const [selector, handler] of Object.entries(changeHandlers)) {
+            for (const element of this.element.querySelectorAll(selector)) {
+                element.addEventListener("change", event => {
+                    event.stopPropagation();
+                    handler.call(this, event);
+                });
             }
-            if (dropped.parent) {
-                ui.notifications.info("ironclaw2e.ui.actorFromDirectoryWarning", { localize: true });
-                return false;
-            }
-            await this.actor.update({ "_id": this.actor.id, "system.defaultCrewMember": data.uuid });
-            return true;
         }
-        catch (err) {
-            ui.notifications.warn(err);
-        }
-        return false;
     }
 
     /**
-   * Handle creating a new Owned Item for the actor using initial data defined in the HTML dataset
-   * @param {Event} event   The originating click event
-   * @private
-   */
-    async _onItemCreate(event) {
-        event.preventDefault();
-        const header = event.currentTarget;
+     * Only submit the actual actor fields, other named inputs are handled by their own change handlers
+     * @override
+     */
+    _processFormData(event, form, formData) {
+        const data = super._processFormData(event, form, formData);
+        const allowed = {};
+        for (const key of ["name", "img", "system"]) {
+            if (key in data) allowed[key] = data[key];
+        }
+        return allowed;
+    }
+
+    /**
+     * In case of vehicles, insert the dropped mook as the default crew member
+     * @override
+     */
+    async _onDropActor(event, actor) {
+        if (!this.actor.isOwner) return null;
+        if (this.actor.type !== "vehicle") return null;
+
+        // Mooks from the directory can be dragged onto a vehicle as the default crew member
+        if (actor.type !== "mook") {
+            ui.notifications.info(game.i18n.format("ironclaw2e.ui.actorTypeMismatch", { mismatch: actor.type }));
+            return null;
+        }
+        if (actor.parent) {
+            ui.notifications.info("ironclaw2e.ui.actorFromDirectoryWarning", { localize: true });
+            return null;
+        }
+        await this.actor.update({ "system.defaultCrewMember": actor.uuid });
+        return actor;
+    }
+
+    /**
+     * Dropped items from elsewhere go through the gift special processing before being created, items from this actor are sorted
+     * @override
+     */
+    async _onDropItem(event, item) {
+        if (!this.actor.isOwner) return null;
+        if (this.actor.uuid === item.parent?.uuid) return super._onDropItem(event, item);
+        const created = await this._onDropItemCreate(item.toObject());
+        return created?.[0] ?? null;
+    }
+
+    /**
+     * Dropping a folder of items adds all of them
+     * @override
+     */
+    async _onDropFolder(event, folder) {
+        if (!this.actor.isOwner || folder.type !== "Item") return null;
+        const items = folder.contents.map(x => x.toObject());
+        if (items.length === 0) return null;
+        await this._onDropItemCreate(items);
+        return folder;
+    }
+
+    /**
+     * Handle creating a new Owned Item for the actor using initial data defined in the HTML dataset
+     * @param {Event} event The originating click event
+     * @param {HTMLElement} target The clicked element
+     * @private
+     */
+    async _onItemCreate(event, target) {
         // Get the type of item to create.
-        const type = header.dataset.type;
-        // Grab any data associated with this control.
-        const data = foundry.utils.duplicate(header.dataset);
-        // Initialize a default name.
-        const name = `New ${type.capitalize()}`;
-        // Prepare the item object.
+        const type = target.dataset.type;
+        // Grab any data associated with this control, except the action and type that are only for the button.
+        const data = foundry.utils.duplicate(target.dataset);
+        delete data["type"];
+        delete data["action"];
         const itemData = {
-            name: name,
+            name: `New ${type.capitalize()}`,
             type: type,
             system: data
         };
-        // Remove the type from the dataset since it's in the itemData.type prop.
-        delete itemData.system["type"];
 
         // Finally, create the item!
         return await Item.create(itemData, { parent: this.actor });
+    }
+
+    /**
+     * Open an owned item's sheet
+     * @param {Event} event The originating click event
+     * @param {HTMLElement} target The clicked element
+     * @private
+     */
+    _onItemEdit(event, target) {
+        const item = this.actor.items.get(target.closest(".item")?.dataset.itemId);
+        item?.sheet.render(true);
+    }
+
+    /**
+     * Delete an owned item, the sheet re-renders by itself once it is gone
+     * @param {Event} event The originating click event
+     * @param {HTMLElement} target The clicked element
+     * @private
+     */
+    _onItemDelete(event, target) {
+        const item = this.actor.items.get(target.closest(".item")?.dataset.itemId);
+        item?.delete();
     }
 
     /**
@@ -601,37 +657,9 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onOrderRoll(event) {
-        event.preventDefault();
+    _onOrderRoll(event, target) {
 
         this.actor.basicRollSelector();
-    }
-
-    /**
-     * Handle clickable quickrolls.
-     * @param {Event} event   The originating click event
-     * @private
-     */
-    _onRoll(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
-        const dataset = element.dataset;
-        const data = this.actor.system;
-
-        if (dataset.roll) {
-            let selected = splitStatString(dataset.roll);
-            const directroll = checkQuickModifierKey();
-
-            if (dataset.tnyes && dataset.tn) {
-                if (dataset.extradice) {
-                    this.actor.basicRollSelector({ "tnyes": dataset.tnyes, "tnnum": dataset.tn, "prechecked": selected, "extradice": dataset.extradice }, { directroll });
-                }
-                else
-                    this.actor.basicRollSelector({ "tnyes": dataset.tnyes, "tnnum": dataset.tn, "prechecked": selected }, { directroll });
-            }
-            else
-                this.actor.basicRollSelector({ "tnyes": false, "tnnum": 3, "prechecked": selected }, { directroll });
-        }
     }
 
     /**
@@ -639,9 +667,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    async _onInitRoll(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    async _onInitRoll(event, target) {
+        const element = target;
         const directroll = checkQuickModifierKey();
 
         const foo = this.actor.initiativeRoll(0, 2, directroll);
@@ -655,9 +682,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onSprintRoll(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onSprintRoll(event, target) {
+        const element = target;
         const directroll = checkQuickModifierKey();
 
         this.actor.sprintRoll(0, directroll);
@@ -668,9 +694,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onSoakRoll(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onSoakRoll(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const data = this.actor.system;
         let selected = [];
@@ -690,9 +715,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onDefenseRoll(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onDefenseRoll(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const data = this.actor.system;
         let selected = [];
@@ -712,9 +736,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onRallyRoll(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onRallyRoll(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const actor = this.actor;
         const token = findActorToken(actor);
@@ -727,30 +750,30 @@ export class Ironclaw2EActorSheet extends ActorSheet {
             selected = CommonSystemInfo.rallyBaseStats;
         }
 
-        const [target] = (game.user.targets?.size > 0 ? game.user.targets : [null]);
+        const [targetToken] = (game.user.targets?.size > 0 ? game.user.targets : [null]);
         const otherlabel = game.i18n.format("ironclaw2e.chatInfo.itemInfo.rallyRoll", { name: getMacroSpeaker(this.actor)?.alias });
         let tnnum = 3;
-        if (target) { // Check the target disposition for the default TN
+        if (targetToken) { // Check the targetToken disposition for the default TN
             if (actor?.hasPlayerOwner === true || token?.disposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY) {
                 // Friendly / PC rallyer
-                if (target.actor?.hasPlayerOwner === false) {
-                    if (target.disposition !== CONST.TOKEN_DISPOSITIONS.FRIENDLY)
+                if (targetToken.actor?.hasPlayerOwner === false) {
+                    if (targetToken.disposition !== CONST.TOKEN_DISPOSITIONS.FRIENDLY)
                         tnnum = 6;
                 }
             } else if (token?.disposition === CONST.TOKEN_DISPOSITIONS.NEUTRAL) {
                 // Neutral rallyer
-                if (target.disposition !== CONST.TOKEN_DISPOSITIONS.NEUTRAL)
+                if (targetToken.disposition !== CONST.TOKEN_DISPOSITIONS.NEUTRAL)
                     tnnum = 6;
             } else if (token?.disposition === CONST.TOKEN_DISPOSITIONS.HOSTILE) {
                 // Hostile rallyer
-                if (target.disposition !== CONST.TOKEN_DISPOSITIONS.HOSTILE || target.actor?.hasPlayerOwner === true) {
+                if (targetToken.disposition !== CONST.TOKEN_DISPOSITIONS.HOSTILE || targetToken.actor?.hasPlayerOwner === true) {
                         tnnum = 6;
                 }
             }
 
         }
 
-        this.actor.popupRallyRoll({ "prechecked": selected, "tnyes": true, tnnum, otherlabel }, { directroll, "targetpos": target });
+        this.actor.popupRallyRoll({ "prechecked": selected, "tnyes": true, tnnum, otherlabel }, { directroll, "targetpos": targetToken });
     }
 
     /**
@@ -758,9 +781,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onEncumbranceChange(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onEncumbranceChange(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const manageburdened = game.settings.get("ironclaw2e", "manageEncumbranceAuto");
 
@@ -783,8 +805,7 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onDamageRoll(event) {
-        event.preventDefault();
+    _onDamageRoll(event, target) {
 
         this.actor.popupDamage();
     }
@@ -794,8 +815,7 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onFireRoll(event) {
-        event.preventDefault();
+    _onFireRoll(event, target) {
 
         this.actor.activateFireSource();
     }
@@ -805,9 +825,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onVisionRoll(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onVisionRoll(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const data = this.actor.system;
 
@@ -822,8 +841,7 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    async _onEffectsReset(event) {
-        event.preventDefault();
+    async _onEffectsReset(event, target) {
 
         const confirmed = await popupDialogForm({
             "title": game.i18n.localize("ironclaw2e.dialog.statusResetConfirmation.title"),
@@ -842,8 +860,7 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onEffectsAdd(event) {
-        event.preventDefault();
+    _onEffectsAdd(event, target) {
 
         this.actor.popupAddCondition();
     }
@@ -853,9 +870,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onEffectsDelete(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onEffectsDelete(event, target) {
+        const element = target;
         const dataset = element.dataset;
 
         this.actor.deleteEffect(dataset.id, true);
@@ -882,9 +898,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onToggleSpellAttacks(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onToggleSpellAttacks(event, target) {
+        const element = target;
         const itemid = element.dataset.item;
         const expanded = this._getExpandedSpells();
         const nowExpanded = !expanded.has(itemid);
@@ -893,8 +908,12 @@ export class Ironclaw2EActorSheet extends ActorSheet {
         this._setExpandedSpells(expanded);
 
         // Toggle the rows directly rather than re-rendering the whole sheet
-        $(element).closest(".items-list").find(`.spell-attack-row[data-item-id="${itemid}"]`).toggle(nowExpanded);
-        $(element).find("i").toggleClass("fa-caret-right", !nowExpanded).toggleClass("fa-caret-down", nowExpanded);
+        for (const row of element.closest(".items-list")?.querySelectorAll(`.spell-attack-row[data-item-id="${itemid}"]`) ?? []) {
+            row.style.display = (nowExpanded ? "" : "none");
+        }
+        const icon = element.querySelector("i");
+        icon?.classList.toggle("fa-caret-right", !nowExpanded);
+        icon?.classList.toggle("fa-caret-down", nowExpanded);
     }
 
     /**
@@ -902,9 +921,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onItemRoll(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onItemRoll(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const data = this.actor.system;
 
@@ -951,9 +969,8 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onItemChangeStat(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onItemChangeStat(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const data = this.actor.system;
 
@@ -984,15 +1001,14 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onItemInfo(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onItemInfo(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const data = this.actor.system;
 
-        const li = $(event.currentTarget).parents(".item");
-        const spellAttack = li.data("spellAttack");
-        const item = this.actor.items.get(li.data("itemId"))?.asSpellAttack(Number.isInteger(spellAttack) ? spellAttack : null);
+        const li = target.closest(".item");
+        const spellAttack = parseInt(li?.dataset.spellAttack);
+        const item = this.actor.items.get(li?.dataset.itemId)?.asSpellAttack(Number.isInteger(spellAttack) ? spellAttack : null);
         item?.sendInfoToChat();
     }
 
@@ -1001,14 +1017,13 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onConditionInfo(event) {
-        event.preventDefault();
-        const element = event.currentTarget;
+    _onConditionInfo(event, target) {
+        const element = target;
         const dataset = element.dataset;
         const data = this.actor.system;
 
-        const li = $(event.currentTarget).parents(".effect");
-        const cond = this.actor.getEmbeddedDocument("ActiveEffect", li.data("effectId"));
+        const li = target.closest(".effect");
+        const cond = this.actor.effects.get(li?.dataset.effectId);
         if (!cond) return;
         const basecondition = getBaseConditionIronclaw(cond);
         if (!basecondition) return;
@@ -1044,15 +1059,5 @@ export class Ironclaw2EActorSheet extends ActorSheet {
             const inputvalue = (isNaN(element.value) ? parseInt(element.value) : element.value);
             setTargetConditionQuota(effect, inputvalue);
         }
-    }
-
-    /**
-     * Handle reseting the vehicle's default crew
-     * @param {Event} event   The originating change event
-     * @private
-     */
-    _onVehicleCrewReset(event) {
-        event.preventDefault();
-        // TODO
     }
 }

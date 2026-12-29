@@ -17,6 +17,7 @@
  - The Coinage Settings reset button now keeps the menu open and shows the default values instead of closing it
  - Removed the system's Tours (settings, character sheet, weapon sheet and gift sheet), which no longer worked on current Foundry
  - Item sheets now use Foundry's newer sheet style (ApplicationV2); the sheet body fills the window and scrolls on its own, and the description uses the newer editor
+ - Actor sheets now use Foundry's newer sheet style (ApplicationV2) like the item sheets, so the system no longer uses any of Foundry's old window code
  - The system's sheets, dialogs and settings windows always use Foundry's light theme, since the system's styles are made for it
 
 ### 14.0.3
