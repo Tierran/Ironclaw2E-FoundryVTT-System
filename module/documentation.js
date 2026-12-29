@@ -1,15 +1,14 @@
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
-/** Application meant to view Ironclaw's markdown files within Foundry itself
- *  @extends {Application}
- */
-export class IronclawDocumentationViewer extends Application {
+/** Application meant to view Ironclaw's markdown files within Foundry itself */
+export class IronclawDocumentationViewer extends HandlebarsApplicationMixin(ApplicationV2) {
     /**
      * Create a new document viewer
      * @param {string} path The path to the markdown file
-     * @param {any} options
+     * @param {object} options
      */
-    constructor(path, options) {
+    constructor(path, options = {}) {
         super(options);
         this.path = path;
     }
@@ -24,38 +23,31 @@ export class IronclawDocumentationViewer extends Application {
         return new showdown.Converter();
     })();
 
-    /**
-     * @override
-     * @returns {DocumentSheetOptions}
-     */
-    static get defaultOptions() {
-        let options = foundry.utils.mergeObject(super.defaultOptions, {
-            title: game.i18n.localize("ironclaw2e.documentViewer.defaultTitle"),
-            template: `systems/ironclaw2e/templates/popup/document-viewer.html`,
-            width: 700,
-            height: 900,
+    static DEFAULT_OPTIONS = {
+        classes: ["ironclaw2e-document-viewer", "markdown"],
+        window: {
+            title: "ironclaw2e.documentViewer.defaultTitle",
+            icon: "fas fa-book",
             resizable: true
-        });
-        options.classes.push("markdown");
-        return options;
-    }
+        },
+        position: { width: 700, height: 900 }
+    };
+
+    static PARTS = {
+        doc: { template: "systems/ironclaw2e/templates/popup/document-viewer.html", scrollable: [""] }
+    };
 
     /** @override */
-    async getData(options) {
+    async _prepareContext(options) {
         let md = "";
         try {
             md = await (await fetch(this.path)).text();
         } catch (err) {
             console.error(err);
         }
-        let converted = await TextEditor.enrichHTML(IronclawDocumentationViewer._converter.makeHtml(md), { async: true });
+        const converted = await TextEditor.enrichHTML(IronclawDocumentationViewer._converter.makeHtml(md));
         return {
             "doc": converted
         };
-    }
-
-    /** @override */
-    async _updateObject(event, formData) {
-
     }
 }

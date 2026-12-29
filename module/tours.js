@@ -36,7 +36,7 @@ export class IronclawConfigTour extends Tour {
             if (bar) {
                 const code = await waitApplicationRender(bar);
                 if (code >= 0) {
-                    bar.bringToTop();
+                    bar.bringToFront();
                 } else {
                     console.error("For some reason, the Tour has stalled!");
                 }
@@ -48,7 +48,7 @@ export class IronclawConfigTour extends Tour {
             let foo = getSettingsClass(this.currentStep.closeSettingsApp);
             let bar = null;
             if (foo) {
-                bar = Object.values(ui.windows).find((app) => app instanceof foo)
+                bar = Array.from(foundry.applications.instances.values()).find((app) => app instanceof foo);
             }
             if (bar) {
                 await bar.close({ force: true });
@@ -267,7 +267,7 @@ function waitApplicationRender(app) {
 /**
  * Helper to determine what config the tour needs
  * @param {string} app
- * @returns {FormApplication}
+ * @returns {typeof foundry.applications.api.ApplicationV2}
  */
 function getSettingsClass(app) {
     switch (app) {

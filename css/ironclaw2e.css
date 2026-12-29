@@ -728,3 +728,19 @@ input.center-text {
   flex-direction: column;
   gap: 0.25rem;
 }
+
+/* World, coinage and wildcard template settings menus */
+.ironclaw2e-settings-config .ironclaw2e-settings-body {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.ironclaw2e-settings-config .ironclaw2e-settings-body .header-label {
+  margin-top: 0.5rem;
+}
+
+/* Documentation viewer */
+.ironclaw2e-document-viewer .document-viewer-body {
+  flex: 1;
+  overflow-y: auto;
+}
