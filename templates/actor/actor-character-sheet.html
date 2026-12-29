@@ -1,10 +1,10 @@
-<form class="{{cssClass}} flexcol" autocomplete="off">
+<div class="sheet-content flexcol">
 
     {{!-- Sheet Header --}}
     <header class="sheet-header">
         <div class="flexcol">
             <div class="flexrow">
-                <img class="profile-img-char" src="{{actor.img}}" data-edit="img" title="{{actor.name}}" height="150" width="150" />
+                <img class="profile-img-char" src="{{actor.img}}" data-action="editImage" data-edit="img" title="{{actor.name}}" height="150" width="150" />
                 <div class="header-fields">
                     <h1 class="charname"><input name="name" type="text" value="{{actor.name}}" placeholder="Name" /></h1>
                     {{!-- The grid classes are defined in scss/global/_grid.scss. To use, use both the "grid" and "grid-Ncol" class where "N" can be any number from 1 to 12 and will create that number of columns.  --}}
@@ -25,10 +25,10 @@
                     <label for="system.experience" class="resource-label">{{localize "ironclaw2e.sheets.actor.experience"}}</label>
                     <input type="text" name="system.experience" value="{{system.experience}}" data-dtype="Number" />
                 </div>
-                <div class="rollable roll-order flex-group-center">
+                <div class="rollable roll-order flex-group-center" data-action="orderRoll">
                     <span class="normal-label">{{localize "ironclaw2e.sheets.actor.openDicePool"}}</span>
                 </div>
-                <div class="rollable roll-damage flex-group-center">
+                <div class="rollable roll-damage flex-group-center" data-action="damageRoll">
                     <span class="normal-label">{{localize "ironclaw2e.sheets.actor.applyDamage"}}</span>
                 </div>
             </div>
@@ -37,14 +37,14 @@
 
     {{!-- Sheet Tab Navigation --}}
     <nav class="sheet-tabs tabs" data-group="primary">
-        <a class="item" data-tab="skills">{{localize "ironclaw2e.sheets.actor.details.title"}}</a>
-        <a class="item" data-tab="battlestats">{{localize "ironclaw2e.sheets.actor.battleStatistics"}}</a>
-        <a class="item" data-tab="magicgifts">{{localize "ironclaw2e.sheets.actor.gear.magic"}}</a>
-        <a class="item" data-tab="gifts">{{localize "ironclaw2e.sheets.actor.gear.gifts"}}</a>
-        <a class="item" data-tab="statuseffects">{{localize "ironclaw2e.sheets.actor.status.title"}}</a>
-        <a class="item" data-tab="weapons">{{localize "ironclaw2e.sheets.actor.combatGear"}}</a>
-        <a class="item" data-tab="items">{{localize "ironclaw2e.sheets.actor.gear.items"}}</a>
-        <a class="item" data-tab="description">{{localize "ironclaw2e.sheets.actor.biography"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="skills">{{localize "ironclaw2e.sheets.actor.details.title"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="battlestats">{{localize "ironclaw2e.sheets.actor.battleStatistics"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="magicgifts">{{localize "ironclaw2e.sheets.actor.gear.magic"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="gifts">{{localize "ironclaw2e.sheets.actor.gear.gifts"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="statuseffects">{{localize "ironclaw2e.sheets.actor.status.title"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="weapons">{{localize "ironclaw2e.sheets.actor.combatGear"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="items">{{localize "ironclaw2e.sheets.actor.gear.items"}}</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="description">{{localize "ironclaw2e.sheets.actor.biography"}}</a>
     </nav>
 
     {{!-- Sheet Body --}}
@@ -73,7 +73,7 @@
                 </div>
             </div>
             {{> 'systems/ironclaw2e/templates/parts/attributes.html'}}
-            <div style="height:calc(100% - 225px)">{{editor richDescription target="system.description" button=true editable=editable engine=sheetEngine}}</div>
+            <div style="height:calc(100% - 225px)"><prose-mirror name="system.description" value="{{system.description}}" toggled data-document-uuid="{{actorUuid}}" {{#unless editable}}disabled{{/unless}}>{{{richDescription}}}</prose-mirror></div>
         </div>
 
         {{!-- Battle Stats Tab --}}
@@ -112,5 +112,4 @@
         </div>
 
     </section>
-</form>
-
+</div>

@@ -1,10 +1,10 @@
 <div class="statuseffects">
     <div class="flexrow">
         <h4 class="header-label flexrow flex-center">{{localize "ironclaw2e.sheets.actor.status.title"}}</h4>
-        <div class="rollable roll-effects-add flex-group-center flex-tight">
+        <div class="rollable roll-effects-add flex-group-center flex-tight" data-action="effectsAdd">
             <span class="normal-label">{{localize "ironclaw2e.sheets.actor.status.addEffect"}}</span>
         </div>
-        <div class="rollable roll-effects-reset flex-group-center flex-tight">
+        <div class="rollable roll-effects-reset flex-group-center flex-tight" data-action="effectsReset">
             <span class="normal-label">{{localize "ironclaw2e.sheets.actor.status.resetEffects"}}</span>
         </div>
     </div>
@@ -21,7 +21,7 @@
             <h4 class="item-name double-clickable roll-double-info-cond">{{effect.name}}</h4>
             {{#if (conditionCheck effect "onfire")}}
             <div class="item-controls-small flexrow">
-                <a class="rollable roll-onfire" title="{{localize "ironclaw2e.sheets.actor.applyFireLight"}}"><img src="icons/svg/fire.svg" width="24" height="24" /></a>
+                <a class="rollable roll-onfire" data-action="fireRoll" title="{{localize "ironclaw2e.sheets.actor.applyFireLight"}}"><img src="icons/svg/fire.svg" width="24" height="24" /></a>
             </div>
             {{/if}}
             {{#if (conditionQuotaCheck effect)}}
@@ -32,7 +32,7 @@
             </div>
             {{/if}}
             <div class="item-controls-small">
-                <a class="rollable roll-effects-delete" title="{{localize "ironclaw2e.sheets.actor.status.deleteEffect"}}" data-id="{{effect._id}}"><i class="fas fa-trash"></i></a>
+                <a class="rollable roll-effects-delete" data-action="effectsDelete" title="{{localize "ironclaw2e.sheets.actor.status.deleteEffect"}}" data-id="{{effect._id}}"><i class="fas fa-trash"></i></a>
             </div>
         </li>
         {{/each}}
