@@ -1,4 +1,4 @@
-import { checkApplicability, checkDiceArrayEmpty, diceFieldUpgrade, findTotalDice, getMacroSpeaker, makeCompareReady, reformDiceString, splitStatString, checkQuickModifierKey, findActorToken } from "../helpers.js";
+import { checkApplicability, checkDiceArrayEmpty, diceFieldUpgrade, findTotalDice, getMacroSpeaker, makeCompareReady, reformDiceString, splitStatString, checkQuickModifierKey, findActorToken, popupDialogForm } from "../helpers.js";
 import { CommonSystemInfo } from "../systeminfo.js";
 import { getBaseConditionIronclaw, setTargetConditionQuota } from "../conditions.js";
 import { hasConditionsIronclaw } from "../conditions.js";
@@ -822,38 +822,19 @@ export class Ironclaw2EActorSheet extends ActorSheet {
      * @param {Event} event   The originating click event
      * @private
      */
-    _onEffectsReset(event) {
+    async _onEffectsReset(event) {
         event.preventDefault();
 
-        let confirmed = false;
-        let dlog = new Dialog({
-            title: game.i18n.localize("ironclaw2e.dialog.statusResetConfirmation.title"),
-            content: `
-     <form class="ironclaw2e">
-      <span>${game.i18n.localize("ironclaw2e.dialog.statusResetConfirmation.note")}</span>
-     </form>
-     `,
-            buttons: {
-                one: {
-                    icon: '<i class="fas fa-check"></i>',
-                    label: game.i18n.localize("ironclaw2e.yes"),
-                    callback: () => confirmed = true
-                },
-                two: {
-                    icon: '<i class="fas fa-times"></i>',
-                    label: game.i18n.localize("ironclaw2e.no"),
-                    callback: () => confirmed = false
-                }
-            },
-            default: "two",
-            render: html => { },
-            close: html => {
-                if (confirmed) {
-                    this.actor.resetEffects();
-                }
-            }
+        const confirmed = await popupDialogForm({
+            "title": game.i18n.localize("ironclaw2e.dialog.statusResetConfirmation.title"),
+            "content": `<div class="ironclaw2e ironclaw2e-dialog"><p class="dialog-message">${game.i18n.localize("ironclaw2e.dialog.statusResetConfirmation.note")}</p></div>`,
+            "label": "ironclaw2e.yes",
+            "cancelLabel": "ironclaw2e.no",
+            "defaultCancel": true
         });
-        dlog.render(true);
+        if (confirmed) {
+            this.actor.resetEffects();
+        }
     }
 
     /**

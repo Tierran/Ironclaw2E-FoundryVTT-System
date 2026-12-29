@@ -683,3 +683,48 @@ input.center-text {
   font-size: var(--font-size-12);
   opacity: 0.8;
 }
+
+.ironclaw2e-dialog fieldset {
+  margin: 0;
+}
+
+.ironclaw2e-dialog .dialog-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.ironclaw2e-dialog .dialog-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.ironclaw2e-dialog .dialog-choice input {
+  margin: 0;
+}
+
+/* Dice pool dialog */
+.ironclaw2e-dice-pool .dice-pool-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.25rem 0.75rem;
+}
+
+.ironclaw2e-dice-pool .dice-pool-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.ironclaw2e-dice-pool .dice-pool-stat input {
+  margin: 0;
+}
+
+.ironclaw2e-dice-pool .dice-pool-other {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}

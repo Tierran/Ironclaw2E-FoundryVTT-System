@@ -8,6 +8,11 @@
  - The damage dialog has separate Hurt and Injured checkboxes, each adding one damage, ticked when the character has that condition and usable by hand otherwise
  - The one-line variable roll macro now follows the "One line pools ordered" setting like the other one-line macros
  - Fixed the reroll dialog showing a raw text key instead of who the roll shows up in chat as
+ - The dice pool dialog, the weapon roll type picker, the resisted attack resolution, the item info, status reset and item copy confirmations now use the newer dialog style, so no dialogs use the old style anymore
+ - The dice pool dialog lays out traits and skills in boxed sections like the Request a Roll dialog
+ - The dice pool dialog shows the Burdened limit checkbox for a Burdened character who is also Hiding (it used to be hidden and not applied)
+ - Fixed the item info send confirmation showing a raw text key as its title
+ - Fixed a weapon that is set to exhaust a missing gift throwing an error instead of warning about the missing gift
 
 ### 14.0.3
  - Fixed weapon effect conditions (e.g. Grappled) showing as "undefined" on the damage card and not being added through the soak buttons

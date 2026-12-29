@@ -3309,14 +3309,11 @@ export class Ironclaw2EActor extends Actor {
      * @returns {Promise<DiceReturn> | Promise<null>}
      * @protected
      */
-    popupSelectRolled({ tnyes = false, tnnum = 3, prechecked = [], otherkeys = new Map(), otherdice = new Map(), othernames = new Map(), otherinputs = "", extradice = "", otherlabel = "", limitvalue = "" } = {}, successfunc = null, autocondition = null) {
+    async popupSelectRolled({ tnyes = false, tnnum = 3, prechecked = [], otherkeys = new Map(), otherdice = new Map(), othernames = new Map(), otherinputs = "", extradice = "", otherlabel = "", limitvalue = "" } = {}, successfunc = null, autocondition = null) {
         const system = this.system;
-        let formconstruction = ``;
-        let firstelement = "";
         const hastraits = system.hasOwnProperty("traits");
         const hasskills = system.hasOwnProperty("skills");
         const conditionRemoval = game.settings.get("ironclaw2e", "autoConditionRemoval");
-        const giftUseToChat = game.settings.get("ironclaw2e", "sendGiftUseExhaustMessage");
 
         if (prechecked === null || typeof (prechecked) === "undefined") {
             console.warn("Prechecked stat array turned up null or undefined! This should not happen, correcting: " + prechecked);
@@ -3328,223 +3325,129 @@ export class Ironclaw2EActor extends Actor {
             system.extraCareerIds.forEach(x => extracareers.push(this.items.get(x)));
         }
 
-        let statuseffectnotes = "";
         const burdened = hasConditionsIronclaw("burdened", this);
-        if (burdened) {
-            statuseffectnotes = `
-     <div class="form-group">
-       <label class="normal-label">${game.i18n.localize("ironclaw2e.dialog.dicePool.applyBurdened")}:</label>
-       <input type="checkbox" id="burdened" name="burdened" value="1" checked></input>
-     </div>`;
-        }
-        if (hasConditionsIronclaw("hiding", this)) {
-            statuseffectnotes = `
-     <div class="form-group">
-       <span class="normal-text"><strong>${game.i18n.localize("ironclaw2e.effect.status.hiding")}:</strong> ${game.i18n.localize("ironclaw2e.dialog.dicePool.hidingExplanation")}:</span>
-     </div>`;
-        }
-        let labelNotice = "";
-        if (otherlabel) {
-            labelNotice = `<span class="normal-text">${game.i18n.format("ironclaw2e.dialog.labelNotice", { "label": otherlabel })}</span><br>`;
-        }
+        const hiding = hasConditionsIronclaw("hiding", this);
 
+        const traits = [];
         if (hastraits) {
-            formconstruction += `<h2>${game.i18n.localize("ironclaw2e.actor.traits")}:</h2>
-       <div class="grid-2row grid-minimal">` + "\n";;
             for (let [key, trait] of Object.entries(system.traits)) {
-                const lowerkey = makeCompareReady(key); // Separate variable for prechecked in traits to account for using the species or career name in the pre-checked
+                const lowerkey = makeCompareReady(key); // Separate check for prechecked in traits to account for using the species or career name in the pre-checked
                 const isPrechecked = prechecked.includes(lowerkey) || (trait.name && prechecked.includes(makeCompareReady(trait.name)));
-                if (firstelement === "")
-                    firstelement = lowerkey;
-                formconstruction += `<div class="form-group flex-group-center flex-tight">
-       <label class="normal-label">${(system.hasExtraCareers && key === "career" ? trait.name : convertCamelCase(key))}: ${reformDiceString(trait.diceArray)}</label>
-	   <input type="checkbox" id="${lowerkey}" name="trait" value="${lowerkey}" ${isPrechecked ? "checked" : ""}></input>
-      </div>`+ "\n";
+                traits.push({ "key": lowerkey, "label": `${(system.hasExtraCareers && key === "career" ? trait.name : convertCamelCase(key))}: ${reformDiceString(trait.diceArray)}`, "checked": isPrechecked });
             }
             // Extra Career additional boxes
-            if (extracareers.length > 0) {
-                for (let [index, extra] of extracareers.entries()) {
-                    if (index >= 2)
-                        break; // For UI reasons, only show up to two extra careers on dice pool selection, these should select themselves from the top of the list in the sheet
-                    const lowerkey = makeCompareReady(extra.system.careerName);
-                    if (firstelement === "")
-                        firstelement = lowerkey;
-                    formconstruction += `<div class="form-group flex-group-center flex-tight">
-       <label class="normal-label">${extra.system.careerName}: ${reformDiceString(extra.system.diceArray)}</label>
-	   <input type="checkbox" id="${lowerkey}" name="trait" value="${lowerkey}" ${prechecked.includes(lowerkey) ? "checked" : ""}></input>
-      </div>`+ "\n";
-                }
+            for (let [index, extra] of extracareers.entries()) {
+                if (index >= 2)
+                    break; // For UI reasons, only show up to two extra careers on dice pool selection, these should select themselves from the top of the list in the sheet
+                const lowerkey = makeCompareReady(extra.system.careerName);
+                traits.push({ "key": lowerkey, "label": `${extra.system.careerName}: ${reformDiceString(extra.system.diceArray)}`, "checked": prechecked.includes(lowerkey) });
             }
-            formconstruction += `</div>` + "\n";
         }
+        const skills = [];
         if (hasskills) {
-            formconstruction += `<h2>${game.i18n.localize("ironclaw2e.actor.skills")}:</h2>
-       <div class="grid grid-3col grid-minimal">` + "\n";
             for (let [key, skill] of Object.entries(system.skills)) {
                 const lowerkey = makeCompareReady(key);
-                if (firstelement === "")
-                    firstelement = lowerkey;
-                let usedname = (burdenedLimitedStat(lowerkey) ? String.fromCodePoint([9949]) : "") + " " + convertCamelCase(key) + ": " + reformDiceString(skill.diceArray);
-                formconstruction += `<div class="form-group flex-group-center flex-tight">
-       <label class="${usedname.length > 26 ? "tiny-label" : (usedname.length > 18 ? "small-label" : "normal-label")}">${usedname}</label>
-	   <input type="checkbox" id="${lowerkey}" name="skill" value="${lowerkey}" ${prechecked.includes(lowerkey) ? "checked" : ""}></input>
-      </div>`+ "\n";
+                const burdenMark = (burdenedLimitedStat(lowerkey) ? String.fromCodePoint([9949]) + " " : "");
+                skills.push({ "key": lowerkey, "label": `${burdenMark}${convertCamelCase(key)}: ${reformDiceString(skill.diceArray)}`, "checked": prechecked.includes(lowerkey) });
             }
-            formconstruction += `</div>` + "\n";
         }
 
-        if (firstelement === "") {
+        if (traits.length === 0 && skills.length === 0) {
             console.warn("Somehow, an empty actor sheet was received! " + this.name);
             return null;
         }
 
+        const templateData = {
+            "header": game.i18n.format("ironclaw2e.dialog.dicePool.header", { "name": this.name }),
+            "labelNotice": (otherlabel ? game.i18n.format("ironclaw2e.dialog.labelNotice", { "label": otherlabel }) : ""),
+            "showUp": game.i18n.format("ironclaw2e.dialog.dicePool.showUp", { "alias": getMacroSpeaker(this).alias }),
+            tnyes, tnnum, burdened, hiding, traits, skills, otherinputs, extradice, limitvalue
+        };
+        const content = await renderTemplate("systems/ironclaw2e/templates/popup/dice-pool-popup.html", templateData);
+
         // Actual dialog handling
-        let confirmed = false;
-        let resolvedroll = new Promise((resolve) => {
-            let rollreturn = null;
-            let dlog = new Dialog({
-                title: game.i18n.localize("ironclaw2e.dialog.dicePool.title"),
-                content: `
-     <form class="ironclaw2e">
-     <h1>${game.i18n.format("ironclaw2e.dialog.dicePool.header", { "name": this.name })}</h1>
-     ${labelNotice}
-     <span class="small-text">${game.i18n.format("ironclaw2e.dialog.dicePool.showUp", { "alias": getMacroSpeaker(this).alias })}</span>
-     <div class="form-group">
-       <label class="normal-label">${game.i18n.localize("ironclaw2e.dialog.dicePool.useTN")}:</label>
-       <input type="checkbox" id="iftn" name="iftn" value="1" ${tnyes ? "checked" : ""}></input>
-	   <input id="tn" name="tn" value="${tnnum}" onfocus="this.select();"></input>
-     </div>
-      ${statuseffectnotes}
-      ${formconstruction}
-      ${otherinputs}
-	  <div class="form-group">
-       <label class="normal-label">${game.i18n.localize("ironclaw2e.dialog.dicePool.extraDice")}:</label>
-	   <input id="dices" name="dices" value="${extradice}" onfocus="this.select();"></input>
-      </div>
-     <div class="form-group">
-       <label class="normal-label">${game.i18n.localize("ironclaw2e.dialog.dicePool.limitAllLabel")}:</label>
-       <input type="checkbox" id="iflimit" name="iflimit" ${limitvalue ? "checked" : ""}></input>
-	   <input id="limit" name="limit" value="${limitvalue}" placeholder="${game.i18n.localize("ironclaw2e.dialog.dicePool.limitAllPlaceholder")}" onfocus="this.select();"></input>
-     </div>
-     </form>
-     `,
-                buttons: {
-                    one: {
-                        icon: '<i class="fas fa-check"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.roll"),
-                        callback: () => confirmed = true
-                    },
-                    two: {
-                        icon: '<i class="fas fa-times"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.cancel"),
-                        callback: () => confirmed = false
-                    }
-                },
-                default: "one",
-                render: html => {
-                    if (tnyes)
-                        document.getElementById("tn").focus();
-                    else
-                        document.getElementById("iftn").focus();
-                },
-                close: async html => {
-                    if (confirmed) {
-                        let traitchecks = html.find('input:checkbox[name=trait]:checked');
-                        let skillchecks = html.find('input:checkbox[name=skill]:checked');
-                        let traitvalues = [];
-                        let skillvalues = [];
-                        let totaldice = [0, 0, 0, 0, 0];
-
-                        for (let i = 0; i < traitchecks.length; ++i) { // Go through all the traits and skills, see which ones are checked and grab those
-                            traitvalues.push(traitchecks[i].value);
-                        }
-                        for (let i = 0; i < skillchecks.length; ++i) {
-                            skillvalues.push(skillchecks[i].value);
-                        }
-
-                        let IFBURDENED = html.find('[name=burdened]');
-                        let isburdened = IFBURDENED.length > 0 ? IFBURDENED[0].checked : false;
-
-                        let IFLIMIT = html.find('[name=iflimit]')[0];
-                        let uselimit = IFLIMIT.checked;
-                        let LIMIT = html.find('[name=limit]')[0].value?.trim();
-                        let limit = this._getDicePoolLimit(LIMIT, isburdened);
-
-                        let IFTNSS = html.find('[name=iftn]')[0];
-                        let IFTN = IFTNSS.checked;
-                        let TNSS = html.find('[name=tn]')[0].value;
-                        let TN = 0; if (TNSS.length > 0) TN = parseInt(TNSS);
-                        let DICES = html.find('[name=dices]')[0].value;
-
-                        let DOUBLE = html.find('[name=doubledice]')?.[0];
-                        let doubleDice = (DOUBLE ? DOUBLE.checked : false);
-
-                        let labelgiven = false;
-                        let label = "<p>";
-
-                        if (hastraits || hasskills) { // Get the dice pools from the checked traits and skills and add them to the roll
-                            const statfoobar = this._getDicePools(traitvalues, skillvalues, isburdened, labelgiven);
-                            totaldice = statfoobar.totalDice;
-                            label += statfoobar.label;
-                            labelgiven = statfoobar.labelGiven;
-                        }
-                        let checkmarks = new Map();
-                        if (otherkeys?.size > 0) {
-                            for (let [key, info] of otherkeys.entries()) { // Go through the other dice fields and put their checkmarks to a map
-                                let OTHER = html.find(`[name=${key}]`);
-                                let otherchecked = (OTHER.length > 0 ? OTHER[0].checked : false);
-                                checkmarks.set(key, otherchecked);
-                            }
-                        }
-                        if (checkmarks.size > 0 || DICES.length > 0) {
-                            // Add the other and extra fields to the pools
-                            const otherfoobar = this._getOtherDicePools(otherkeys, otherdice, othernames, checkmarks, DICES, labelgiven);
-                            totaldice = totaldice.concat(otherfoobar.totalDice);
-                            label += otherfoobar.label;
-                            labelgiven = otherfoobar.labelGiven;
-                            // Exhaust the gifts returned from the dice pools
-                            await Ironclaw2EItem.giftSetExhaustArray(otherfoobar.giftsToExhaust, "true");
-                        }
-
-
-                        if (doubleDice) {
-                            label += ", " + game.i18n.localize("ironclaw2e.chat.doubleDice");
-                        } // Set the labels
-                        label += ".</p>";
-                        if (typeof (otherlabel) === 'string' && otherlabel.length > 0)
-                            label += `<p style="color:black">${otherlabel}</p>`;
-
-                        if (doubleDice) { // See if the dicepool will be rolled twice (doubled dicepool), like in case of a Weak Soak
-                            totaldice = totaldice.concat(totaldice);
-                        }
-                        if (uselimit) { // See if a special limit has been set to all dice
-                            totaldice = enforceLimitArray(totaldice, limit);
-                        }
-
-                        if (IFTN) // Do and get the actual roll
-                            rollreturn = await CardinalDiceRoller.rollTargetNumberArray(TN, totaldice, label, this);
-                        else
-                            rollreturn = await CardinalDiceRoller.rollHighestArray(totaldice, label, this);
-
-                        // Add the statistics used for the roll into a flag
-                        if (rollreturn?.message)
-                            await rollreturn.message?.setFlag("ironclaw2e", "usedActorStats", traitvalues.concat(skillvalues));
-
-                        if (successfunc && typeof (successfunc) === "function") {
-                            successfunc(rollreturn); // Then do the special callback function of the roll if it is set
-                        }
-
-                        // The automated condition removal callback
-                        if (conditionRemoval && autocondition && typeof (autocondition) === "function") {
-                            autocondition(); // Automatic condition removal after a successful roll
-                        }
-                    }
-                    resolve(rollreturn);
+        const data = await popupDialogForm({
+            "title": game.i18n.localize("ironclaw2e.dialog.dicePool.title"),
+            content,
+            "width": 620,
+            "focus": (tnyes ? "tn" : "iftn"),
+            "read": form => {
+                const checkedValues = name => Array.from(form.querySelectorAll(`input[name="${name}"]:checked`), x => x.value);
+                const checkmarks = new Map();
+                for (let key of otherkeys.keys()) { // Go through the other dice fields and put their checkmarks to a map
+                    checkmarks.set(key, form.elements[key]?.checked ?? false);
                 }
-            }, { width: 620, focus: false });
-            dlog.render(true);
+                return {
+                    "traitvalues": checkedValues("trait"),
+                    "skillvalues": checkedValues("skill"),
+                    "isburdened": form.elements.burdened?.checked ?? false,
+                    "uselimit": form.elements.iflimit.checked,
+                    "limit": form.elements.limit.value?.trim(),
+                    "iftn": form.elements.iftn.checked,
+                    "tn": parseInt(form.elements.tn.value) || 0,
+                    "dices": form.elements.dices.value,
+                    "doubleDice": form.elements.doubledice?.checked ?? false,
+                    checkmarks
+                };
+            }
         });
-        return resolvedroll;
+        if (!data) return null;
+
+        const { traitvalues, skillvalues, isburdened, uselimit, checkmarks, doubleDice } = data;
+        const limit = this._getDicePoolLimit(data.limit, isburdened);
+        let totaldice = [0, 0, 0, 0, 0];
+        let labelgiven = false;
+        let label = "<p>";
+
+        if (hastraits || hasskills) { // Get the dice pools from the checked traits and skills and add them to the roll
+            const statfoobar = this._getDicePools(traitvalues, skillvalues, isburdened, labelgiven);
+            totaldice = statfoobar.totalDice;
+            label += statfoobar.label;
+            labelgiven = statfoobar.labelGiven;
+        }
+        if (checkmarks.size > 0 || data.dices.length > 0) {
+            // Add the other and extra fields to the pools
+            const otherfoobar = this._getOtherDicePools(otherkeys, otherdice, othernames, checkmarks, data.dices, labelgiven);
+            totaldice = totaldice.concat(otherfoobar.totalDice);
+            label += otherfoobar.label;
+            labelgiven = otherfoobar.labelGiven;
+            // Exhaust the gifts returned from the dice pools
+            await Ironclaw2EItem.giftSetExhaustArray(otherfoobar.giftsToExhaust, "true");
+        }
+
+        if (doubleDice) {
+            label += ", " + game.i18n.localize("ironclaw2e.chat.doubleDice");
+        } // Set the labels
+        label += ".</p>";
+        if (typeof (otherlabel) === 'string' && otherlabel.length > 0)
+            label += `<p style="color:black">${otherlabel}</p>`;
+
+        if (doubleDice) { // See if the dicepool will be rolled twice (doubled dicepool), like in case of a Weak Soak
+            totaldice = totaldice.concat(totaldice);
+        }
+        if (uselimit) { // See if a special limit has been set to all dice
+            totaldice = enforceLimitArray(totaldice, limit);
+        }
+
+        let rollreturn = null;
+        if (data.iftn) // Do and get the actual roll
+            rollreturn = await CardinalDiceRoller.rollTargetNumberArray(data.tn, totaldice, label, this);
+        else
+            rollreturn = await CardinalDiceRoller.rollHighestArray(totaldice, label, this);
+
+        // Add the statistics used for the roll into a flag
+        if (rollreturn?.message)
+            await rollreturn.message?.setFlag("ironclaw2e", "usedActorStats", traitvalues.concat(skillvalues));
+
+        if (successfunc && typeof (successfunc) === "function") {
+            successfunc(rollreturn); // Then do the special callback function of the roll if it is set
+        }
+
+        // The automated condition removal callback
+        if (conditionRemoval && autocondition && typeof (autocondition) === "function") {
+            autocondition(); // Automatic condition removal after a successful roll
+        }
+        return rollreturn;
     }
 
     /** Function to silently roll the given prechecked dice pools and extra dice, instead of popping a dialog for it

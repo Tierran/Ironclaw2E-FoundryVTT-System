@@ -1,5 +1,5 @@
 import { CommonSystemInfo, getRangeDistanceFromBand, getSpecialSettingsRerolls, getThreatRanges } from "../systeminfo.js";
-import { getAllItemsInWorld, popupConfirmationBox } from "../helpers.js";
+import { getAllItemsInWorld, popupConfirmationBox, popupDialogForm } from "../helpers.js";
 import { getConditionSelectObject } from "../conditions.js";
 const { ItemSheet } = foundry.appv1.sheets;
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
@@ -291,47 +291,26 @@ export class Ironclaw2EItemSheet extends ItemSheet {
      * Handle the copying of Special Settings
      * @param {Event} event Originationg event
      */
-    _onCopySpecialSettings(event) {
+    async _onCopySpecialSettings(event) {
         if (game.user.isGM) {
             // Pop a dialog to confirm
-            let confirmed = false;
-            let dlog = new Dialog({
-                title: game.i18n.localize("ironclaw2e.dialog.copyItem.title"),
-                content: `
-     <form>
-      <h2>${game.i18n.format("ironclaw2e.dialog.copyItem.copySpecial", { "name": this.item.name })}</h2>
-     </form>
-     `,
-                buttons: {
-                    one: {
-                        icon: '<i class="fas fa-check"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.copy"),
-                        callback: () => confirmed = true
-                    },
-                    two: {
-                        icon: '<i class="fas fa-times"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.cancel"),
-                        callback: () => confirmed = false
-                    }
-                },
-                default: "one",
-                render: html => { },
-                close: async html => {
-                    if (confirmed) { // Only copy these settings and replace existing ones if confirmed
-                        const gifts = getAllItemsInWorld(this.item.type);
-                        gifts.delete(this.item);
-                        ui.notifications.info("ironclaw2e.ui.itemUpdateInProgress", { localize: true, permanent: true });
-                        for (let gift of gifts) {
-                            if (gift.name === this.item.name) {
-                                console.log(gift); // Log all potential changes to console, just in case
-                                await gift.update({ "system.specialSettings": this.item.system.specialSettings });
-                            }
-                        }
-                        ui.notifications.info("ironclaw2e.ui.itemUpdateComplete", { localize: true, permanent: true });
-                    }
-                }
+            const confirmed = await popupDialogForm({
+                "title": game.i18n.localize("ironclaw2e.dialog.copyItem.title"),
+                "content": `<div class="ironclaw2e ironclaw2e-dialog"><p class="dialog-message">${game.i18n.format("ironclaw2e.dialog.copyItem.copySpecial", { "name": Handlebars.escapeExpression(this.item.name) })}</p></div>`,
+                "label": "ironclaw2e.dialog.copy"
             });
-            dlog.render(true);
+            if (!confirmed) return;
+            // Only copy these settings and replace existing ones if confirmed
+            const gifts = getAllItemsInWorld(this.item.type);
+            gifts.delete(this.item);
+            ui.notifications.info("ironclaw2e.ui.itemUpdateInProgress", { localize: true, permanent: true });
+            for (let gift of gifts) {
+                if (gift.name === this.item.name) {
+                    console.log(gift); // Log all potential changes to console, just in case
+                    await gift.update({ "system.specialSettings": this.item.system.specialSettings });
+                }
+            }
+            ui.notifications.info("ironclaw2e.ui.itemUpdateComplete", { localize: true, permanent: true });
         }
     }
 
@@ -339,49 +318,28 @@ export class Ironclaw2EItemSheet extends ItemSheet {
      * Handle the copying of item data
      * @param {Event} event Originationg event
      */
-    _onCopyAllAspects(event) {
+    async _onCopyAllAspects(event) {
         if (game.user.isGM) {
             // Pop a dialog to confirm
-            let confirmed = false;
-            let dlog = new Dialog({
-                title: game.i18n.localize("ironclaw2e.dialog.copyItem.title"),
-                content: `
-     <form>
-      <h2>${game.i18n.format("ironclaw2e.dialog.copyItem.copyAll", { "name": this.item.name })}</h2>
-     </form>
-     `,
-                buttons: {
-                    one: {
-                        icon: '<i class="fas fa-check"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.copy"),
-                        callback: () => confirmed = true
-                    },
-                    two: {
-                        icon: '<i class="fas fa-times"></i>',
-                        label: game.i18n.localize("ironclaw2e.dialog.cancel"),
-                        callback: () => confirmed = false
-                    }
-                },
-                default: "one",
-                render: html => { },
-                close: async html => {
-                    if (confirmed) { // Only copy the item data and replace existing ones if confirmed
-                        const items = getAllItemsInWorld(this.item.type);
-                        items.delete(this.item);
-                        // Grab the source data only
-                        const sorsa = this.item._source;
-                        ui.notifications.info("ironclaw2e.ui.itemUpdateInProgress", { localize: true, permanent: true });
-                        for (let item of items) {
-                            if (item.name === this.item.name) {
-                                console.log(item); // Log all potential changes to console, just in case
-                                await item.update({ "system": sorsa.system, "img": sorsa.img });
-                            }
-                        }
-                        ui.notifications.info("ironclaw2e.ui.itemUpdateComplete", { localize: true, permanent: true });
-                    }
-                }
+            const confirmed = await popupDialogForm({
+                "title": game.i18n.localize("ironclaw2e.dialog.copyItem.title"),
+                "content": `<div class="ironclaw2e ironclaw2e-dialog"><p class="dialog-message">${game.i18n.format("ironclaw2e.dialog.copyItem.copyAll", { "name": Handlebars.escapeExpression(this.item.name) })}</p></div>`,
+                "label": "ironclaw2e.dialog.copy"
             });
-            dlog.render(true);
+            if (!confirmed) return;
+            // Only copy the item data and replace existing ones if confirmed
+            const items = getAllItemsInWorld(this.item.type);
+            items.delete(this.item);
+            // Grab the source data only
+            const sorsa = this.item._source;
+            ui.notifications.info("ironclaw2e.ui.itemUpdateInProgress", { localize: true, permanent: true });
+            for (let item of items) {
+                if (item.name === this.item.name) {
+                    console.log(item); // Log all potential changes to console, just in case
+                    await item.update({ "system": sorsa.system, "img": sorsa.img });
+                }
+            }
+            ui.notifications.info("ironclaw2e.ui.itemUpdateComplete", { localize: true, permanent: true });
         }
     }
 
