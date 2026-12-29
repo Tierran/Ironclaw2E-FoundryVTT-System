@@ -1,4 +1,5 @@
 import { CommonSystemInfo } from "./systeminfo.js";
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /**
  * @typedef {{
@@ -12,47 +13,42 @@ import { CommonSystemInfo } from "./systeminfo.js";
  */
 
 /** The world settings configuration menu */
-export class WorldSettingsConfig extends FormApplication {
+export class WorldSettingsConfig extends HandlebarsApplicationMixin(ApplicationV2) {
+    static DEFAULT_OPTIONS = {
+        id: "world-settings-config",
+        tag: "form",
+        classes: ["ironclaw2e-settings-config"],
+        window: {
+            title: "ironclaw2e.config.worldConfig.menuLabel",
+            icon: "fas fa-globe",
+            contentClasses: ["standard-form"]
+        },
+        position: { width: 600, height: 700 },
+        form: {
+            closeOnSubmit: true,
+            handler: WorldSettingsConfig._saveSettings
+        }
+    };
 
-    /**
-     * @override
-     * @returns {DocumentSheetOptions}
-     */
-    static get defaultOptions() {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            id: "world-settings-config",
-            title: game.i18n.localize("ironclaw2e.config.worldConfig.menuLabel"),
-            template: `systems/ironclaw2e/templates/popup/world-settings-config.html`,
-            width: 600
-        });
-    }
+    static PARTS = {
+        form: { template: "systems/ironclaw2e/templates/popup/world-settings-config.html", scrollable: [""] },
+        footer: { template: "templates/generic/form-footer.hbs" }
+    };
 
     /** @override */
-    async getData(options) {
-        const settings = WorldSettingsConfig.getWorldSettingsObject;
-        const rangeCombatRules = CommonSystemInfo.rangeCombatRules;
+    async _prepareContext(options) {
         return {
-            settings,
-            rangeCombatRules
+            "settings": WorldSettingsConfig.getWorldSettingsObject,
+            "rangeCombatRules": CommonSystemInfo.rangeCombatRules,
+            "buttons": [{ "type": "submit", "icon": "fas fa-save", "label": "ironclaw2e.config.worldConfig.menuSave" }]
         };
     }
 
-    /** @override */
-    async _updateObject(event, formData) {
-        const oldSettings = WorldSettingsConfig.getWorldSettingsObject;
-        for (let [key, value] of Object.entries(formData)) {
-            if (!oldSettings.hasOwnProperty(key)) {
-                console.error("Form data object had an extra property that was not present in Settings: " + key);
-                continue;
-            }
-            // If the value differs between the old and new settings, update the setting
-            if (oldSettings[key] !== value) {
-                await game.settings.set("ironclaw2e", key, value);
-                console.log(`${key} updated: ${value}`);
-            }
-        }
-
-        return formData;
+    /**
+     * Save the changed world settings
+     */
+    static async _saveSettings(event, form, formData) {
+        await updateChangedSettings(WorldSettingsConfig.getWorldSettingsObject, formData.object);
     }
 
     /**
@@ -97,42 +93,51 @@ export class WorldSettingsConfig extends FormApplication {
 }
 
 /** The coinage settings configuration menu */
-export class CoinageSettingsConfig extends FormApplication {
+export class CoinageSettingsConfig extends HandlebarsApplicationMixin(ApplicationV2) {
 
     static acceptableCurrencyPropertiesParsed = ["name", "plural", "weight", "value", "sign", "parsedSign", "used"];
 
     static dataValidationProperties = ["name", "plural", "weight", "value", "sign", "used"];
 
-    /**
-     * @override
-     * @returns {DocumentSheetOptions}
-     */
-    static get defaultOptions() {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            id: "coinage-settings-config",
-            title: game.i18n.localize("ironclaw2e.config.coinageConfig.menuLabel"),
-            template: `systems/ironclaw2e/templates/popup/coinage-settings-config.html`,
-            width: 600
-        });
-    }
+    static DEFAULT_OPTIONS = {
+        id: "coinage-settings-config",
+        tag: "form",
+        classes: ["ironclaw2e-settings-config"],
+        window: {
+            title: "ironclaw2e.config.coinageConfig.menuLabel",
+            icon: "fas fa-coins",
+            contentClasses: ["standard-form"]
+        },
+        position: { width: 600, height: 700 },
+        form: {
+            closeOnSubmit: true,
+            handler: CoinageSettingsConfig._saveSettings
+        },
+        actions: {
+            resetSettings: CoinageSettingsConfig._resetSettings
+        }
+    };
+
+    static PARTS = {
+        form: { template: "systems/ironclaw2e/templates/popup/coinage-settings-config.html", scrollable: [""] },
+        footer: { template: "templates/generic/form-footer.hbs" }
+    };
 
     /** @override */
-    async getData(options) {
-        const settings = CoinageSettingsConfig.getCoinageSettingsObject();
+    async _prepareContext(options) {
         return {
-            settings
+            "settings": CoinageSettingsConfig.getCoinageSettingsObject(),
+            "buttons": [
+                { "type": "button", "action": "resetSettings", "cssClass": "reset-settings", "icon": "fas fa-power-off", "label": "ironclaw2e.config.coinageConfig.menuReset" },
+                { "type": "submit", "icon": "fas fa-save", "label": "ironclaw2e.config.coinageConfig.menuSave" }
+            ]
         };
     }
 
-    /** @override */
-    activateListeners(html) {
-        super.activateListeners(html);
-        if (!this.isEditable) return;
-        html.find(".reset-settings").click(this.resetSettings.bind(this));
-    }
-
-    /** @override */
-    async _updateObject(event, formData) {
+    /**
+     * Parse the form into the currency settings and save them if they are valid and changed
+     */
+    static async _saveSettings(event, form, formData) {
         const oldSettings = CoinageSettingsConfig.getCoinageSettingsObject(false);
         let newSettings = {};
         let parsedSettings = {};
@@ -140,7 +145,7 @@ export class CoinageSettingsConfig extends FormApplication {
         let changed = false;
 
         // Parsing into a proper object
-        for (let [key, value] of Object.entries(formData)) {
+        for (let [key, value] of Object.entries(formData.object)) {
             const splitKey = key.split(".");
             if (splitKey.length !== 2) {
                 console.error("Somehow, a key for the coinage config was split into an unusual number: " + key);
@@ -199,15 +204,13 @@ export class CoinageSettingsConfig extends FormApplication {
         return null;
     }
 
-    /** 
+    /**
      *  Reset coinage settings back to defaults
      */
-    async resetSettings(event) {
-        event.preventDefault();
-
-        const defaultSettings = CoinageSettingsConfig.getCoinageDefaultSettings();
-
-        return this._onSubmit(event, { "updateData": defaultSettings });
+    static async _resetSettings(event, target) {
+        await game.settings.set("ironclaw2e", "currencySettings", CoinageSettingsConfig.getCoinageDefaultSettings());
+        console.log("Currency settings reset to defaults");
+        this.render();
     }
 
     /**
@@ -273,45 +276,41 @@ export class CoinageSettingsConfig extends FormApplication {
 }
 
 /** The template settings configuration menu */
-export class WildcardTemplateConfig extends FormApplication {
+export class WildcardTemplateConfig extends HandlebarsApplicationMixin(ApplicationV2) {
+    static DEFAULT_OPTIONS = {
+        id: "wildcard-template-config",
+        tag: "form",
+        classes: ["ironclaw2e-settings-config"],
+        window: {
+            title: "ironclaw2e.config.wildcardTemplateConfig.menuLabel",
+            icon: "fas fa-dice",
+            contentClasses: ["standard-form"]
+        },
+        position: { width: 600, height: "auto" },
+        form: {
+            closeOnSubmit: true,
+            handler: WildcardTemplateConfig._saveSettings
+        }
+    };
 
-    /**
-     * @override
-     * @returns {DocumentSheetOptions}
-     */
-    static get defaultOptions() {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            id: "wildcard-template-config",
-            title: game.i18n.localize("ironclaw2e.config.wildcardTemplateConfig.menuLabel"),
-            template: `systems/ironclaw2e/templates/popup/wildcard-template-config.html`,
-            width: 600
-        });
-    }
+    static PARTS = {
+        form: { template: "systems/ironclaw2e/templates/popup/wildcard-template-config.html", scrollable: [""] },
+        footer: { template: "templates/generic/form-footer.hbs" }
+    };
 
     /** @override */
-    async getData(options) {
-        const settings = WildcardTemplateConfig.getTemplateSettingsObject;
+    async _prepareContext(options) {
         return {
-            settings
+            "settings": WildcardTemplateConfig.getTemplateSettingsObject,
+            "buttons": [{ "type": "submit", "icon": "fas fa-save", "label": "ironclaw2e.config.wildcardTemplateConfig.menuSave" }]
         };
     }
 
-    /** @override */
-    async _updateObject(event, formData) {
-        const oldSettings = WildcardTemplateConfig.getTemplateSettingsObject;
-        for (let [key, value] of Object.entries(formData)) {
-            if (!oldSettings.hasOwnProperty(key)) {
-                console.error("Form data object had an extra property that was not present in Settings: " + key);
-                continue;
-            }
-            // If the value differs between the old and new settings, update the setting
-            if (oldSettings[key] !== value) {
-                await game.settings.set("ironclaw2e", key, value);
-                console.log(`${key} updated: ${value}`);
-            }
-        }
-
-        return formData;
+    /**
+     * Save the changed template settings
+     */
+    static async _saveSettings(event, form, formData) {
+        await updateChangedSettings(WildcardTemplateConfig.getTemplateSettingsObject, formData.object);
     }
 
     /**
@@ -325,5 +324,24 @@ export class WildcardTemplateConfig extends FormApplication {
         settings.templateCareerActive = game.settings.get("ironclaw2e", "templateCareerActive");
         settings.templateCareerFolder = game.settings.get("ironclaw2e", "templateCareerFolder");
         return settings;
+    }
+}
+
+/**
+ * Save the form values that differ from the current settings
+ * @param {object} oldSettings The current settings, keyed by setting name
+ * @param {object} formData The submitted form values, keyed by setting name
+ */
+async function updateChangedSettings(oldSettings, formData) {
+    for (let [key, value] of Object.entries(formData)) {
+        if (!oldSettings.hasOwnProperty(key)) {
+            console.error("Form data object had an extra property that was not present in Settings: " + key);
+            continue;
+        }
+        // If the value differs between the old and new settings, update the setting
+        if (oldSettings[key] !== value) {
+            await game.settings.set("ironclaw2e", key, value);
+            console.log(`${key} updated: ${value}`);
+        }
     }
 }
