@@ -1,6 +1,6 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div class="sheet-content">
     <header class="sheet-header">
-        <img class="profile-img" src="{{item.img}}" data-edit="img" title="{{item.name}}" />
+        <img class="profile-img" src="{{item.img}}" data-action="editImage" data-edit="img" title="{{item.name}}" />
         <div class="header-fields">
             <h1 class="charname"><input name="name" type="text" value="{{item.name}}" placeholder="Name" /></h1>
             <div class="flexrow flex-group-center flex-tight">
@@ -14,10 +14,10 @@
 
     {{!-- Sheet Tab Navigation --}}
     <nav class="sheet-tabs tabs" data-group="primary">
-        <a class="item" data-tab="description">Description</a>
-        <a class="item" data-tab="attributes">Gift Attributes</a>
-        <a class="item" data-tab="spell">Spell Attributes</a>
-        <a class="item" data-tab="special">Advanced Settings</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="description">Description</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="attributes">Gift Attributes</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="spell">Spell Attributes</a>
+        <a class="item" data-action="tab" data-group="primary" data-tab="special">Advanced Settings</a>
     </nav>
 
     {{!-- Sheet Body --}}
@@ -25,7 +25,7 @@
 
         {{!-- Description Tab --}}
         <div class="tab description" data-group="primary" data-tab="description">
-            {{editor richDescription target="system.description" button=true editable=editable engine=sheetEngine}}
+            <prose-mirror name="system.description" value="{{system.description}}" toggled data-document-uuid="{{itemUuid}}" {{#unless editable}}disabled{{/unless}}>{{{richDescription}}}</prose-mirror>
         </div>
 
         {{!-- Gift Attributes Tab --}}
@@ -36,14 +36,14 @@
         {{!-- Spell Attributes Tab --}}
         <div class="tab spell" data-group="primary" data-tab="spell">
             <div class="flexcol">
-                <div class="rollable add-spell-attack flex-group-center">
+                <div class="rollable add-spell-attack flex-group-center" data-action="addSpellAttack">
                     <span class="normal-label">Add new Attack</span>
                 </div>
                 {{#each system.spellAttacks as |attack|}}
                 <div class="spell-attack flexcol" data-attack-index="{{@index}}">
                     <h3 class="flexrow flex-center">
                         <input style="width: 90%" class="spell-attack-field" type="text" data-field="name" value="{{attack.name}}" placeholder="Attack name" data-dtype="String" />
-                        <a style="width: 10%; flex: 0 0 2em" class="rollable delete-spell-attack" title="Delete Attack"><i class="fas fa-trash"></i></a>
+                        <a style="width: 10%; flex: 0 0 2em" class="rollable delete-spell-attack" data-action="deleteSpellAttack" title="Delete Attack"><i class="fas fa-trash"></i></a>
                     </h3>
                     <div class="resource effect flexrow flex-group-center">
                         <label class="resource-label" style="max-width:160px">Effect:</label>
@@ -77,7 +77,7 @@
                     </div>
                     <h4 class="flexrow flex-center">
                         <span class="normal-label">Success Tiers</span>
-                        <a style="flex: 0 0 auto" class="rollable add-spell-tier" title="Add Success Tier"><i class="fas fa-plus"></i> Add Tier</a>
+                        <a style="flex: 0 0 auto" class="rollable add-spell-tier" data-action="addSpellTier" title="Add Success Tier"><i class="fas fa-plus"></i> Add Tier</a>
                     </h4>
                     {{#each attack.successTiers as |tier|}}
                     <div class="spell-tier flexrow flex-group-center flex-tight" data-tier-index="{{@index}}">
@@ -87,7 +87,7 @@
                         <input class="spell-tier-field" type="text" data-field="removeConditions" value="{{tier.removeConditions}}" placeholder="Status" data-dtype="String" />
                         <label class="normal-label" style="flex: 0 0 auto">Add:</label>
                         <input class="spell-tier-field" type="text" data-field="addConditions" value="{{tier.addConditions}}" placeholder="Status" data-dtype="String" />
-                        <a style="flex: 0 0 2em" class="rollable delete-spell-tier" title="Delete Tier"><i class="fas fa-trash"></i></a>
+                        <a style="flex: 0 0 2em" class="rollable delete-spell-tier" data-action="deleteSpellTier" title="Delete Tier"><i class="fas fa-trash"></i></a>
                     </div>
                     <div class="spell-tier flexrow flex-group-center flex-tight" data-tier-index="{{@index}}">
                         <label class="normal-label" style="flex: 0 0 auto">Note:</label>
@@ -104,4 +104,4 @@
             {{> 'systems/ironclaw2e/templates/parts/item-gift-special.html'}}
         </div>
     </section>
-</form>
+</div>

@@ -744,3 +744,32 @@ input.center-text {
   flex: 1;
   overflow-y: auto;
 }
+
+/* Item sheets (ApplicationV2): the header and tabs keep their size and the sheet body fills and scrolls the rest */
+.ironclaw2e.sheet.item .sheet-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ironclaw2e.sheet.item .sheet-content > .sheet-header {
+  flex: 0 0 auto;
+}
+
+.ironclaw2e.sheet.item .sheet-content > .sheet-body {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  overflow-y: auto;
+}
+
+.ironclaw2e.sheet.item .sheet-body .tab.description {
+  height: 100%;
+}
+
+.ironclaw2e.sheet.item .sheet-body prose-mirror {
+  height: 100%;
+  min-height: 12rem;
+}

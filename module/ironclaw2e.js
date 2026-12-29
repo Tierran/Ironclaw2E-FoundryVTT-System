@@ -43,8 +43,9 @@ import { ConditionSettingsConfig } from "./condition-config.js";
 import { IronclawDetectionModes, IronclawVisionModes } from "./canvas.js";
 
 import { IronclawDocumentationViewer } from "./documentation.js";
-const { ActorSheet, ItemSheet } = foundry.appv1.sheets;
-const { Actors, Items } = foundry.documents.collections;
+const { ActorSheet } = foundry.appv1.sheets;
+const { Actors } = foundry.documents.collections;
+const { DocumentSheetConfig } = foundry.applications.apps;
 
 /* -------------------------------------------- */
 /*  Base Initialization Hooks                   */
@@ -117,8 +118,7 @@ Hooks.once('init', function () {
     // Register sheet application classes
     Actors.unregisterSheet("core", ActorSheet);
     Actors.registerSheet("ironclaw2e", Ironclaw2EActorSheet, { makeDefault: true });
-    Items.unregisterSheet("core", ItemSheet);
-    Items.registerSheet("ironclaw2e", Ironclaw2EItemSheet, { makeDefault: true });
+    DocumentSheetConfig.registerSheet(Item, "ironclaw2e", Ironclaw2EItemSheet, { makeDefault: true });
 
     // Register a version number that was used last time to allow determining if a new version is being used, world-scope for system function updates
     game.settings.register("ironclaw2e", "lastSystemVersionWorld", {

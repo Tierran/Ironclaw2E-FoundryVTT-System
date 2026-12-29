@@ -1,61 +1,71 @@
 import { CommonSystemInfo, getRangeDistanceFromBand, getSpecialSettingsRerolls, getThreatRanges } from "../systeminfo.js";
 import { getAllItemsInWorld, popupConfirmationBox, popupDialogForm } from "../helpers.js";
 import { getConditionSelectObject } from "../conditions.js";
-const { ItemSheet } = foundry.appv1.sheets;
+const { HandlebarsApplicationMixin } = foundry.applications.api;
+const { ItemSheetV2 } = foundry.applications.sheets;
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
 
 /**
- * Extend the basic ItemSheet with some very simple modifications
- * @extends {ItemSheet}
+ * The Ironclaw item sheet, one template per item type
+ * @extends {ItemSheetV2}
  */
-export class Ironclaw2EItemSheet extends ItemSheet {
+export class Ironclaw2EItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
+
+    static DEFAULT_OPTIONS = {
+        classes: ["ironclaw2e", "sheet", "item", "themed", "theme-light"], // The system's sheet styles are made for the light theme
+        position: { width: 720, height: 600 },
+        window: { resizable: true },
+        form: { submitOnChange: true },
+        actions: {
+            addSpecial: Ironclaw2EItemSheet._onAddNewSpecial,
+            deleteSpecial: Ironclaw2EItemSheet._onDeleteSpecial,
+            copySpecialSettings: Ironclaw2EItemSheet._onCopySpecialSettings,
+            copyAllAspects: Ironclaw2EItemSheet._onCopyAllAspects,
+            convertToMagic: Ironclaw2EItemSheet._onConvertToMagic,
+            addSpellAttack: Ironclaw2EItemSheet._onAddSpellAttack,
+            deleteSpellAttack: Ironclaw2EItemSheet._onDeleteSpellAttack,
+            addSpellTier: Ironclaw2EItemSheet._onAddSpellTier,
+            deleteSpellTier: Ironclaw2EItemSheet._onDeleteSpellTier
+        }
+    };
+
+    /** The template is picked per item type in _configureRenderParts */
+    static PARTS = {
+        sheet: { template: "systems/ironclaw2e/templates/item/item-sheet.html", scrollable: [".sheet-body"] }
+    };
+
+    /** The tab every item sheet starts on */
+    static INITIAL_TAB = "description";
 
     /** @override */
-    static get defaultOptions() {
-        return foundry.utils.mergeObject(super.defaultOptions, {
-            classes: ["ironclaw2e", "sheet", "item"],
-            width: 720,
-            height: 600,
-            dragDrop: [{dropSelector: null }],
-            tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "description" }]
-        });
-    }
-
-    /** @override */
-    get template() {
-        const path = "systems/ironclaw2e/templates/item";
-        // Return a single sheet for all item types.
-        //return `${path}/item-sheet.html`;
-
-        // Alternatively, you could use the following return statement to do a
-        // unique item sheet by type, like `weapon-sheet.html`.
-        return `${path}/item-${this.item.type}-sheet.html`;
+    _configureRenderParts(options) {
+        const parts = super._configureRenderParts(options);
+        parts.sheet.template = `systems/ironclaw2e/templates/item/item-${this.item.type}-sheet.html`;
+        return parts;
     }
 
     /* -------------------------------------------- */
 
     /** @override */
-    async getData() {
-        const baseData = super.getData();
-        baseData.dtypes = ["String", "Number", "Boolean"];
+    async _prepareContext(options) {
+        const context = await super._prepareContext(options);
+        const editable = this.isEditable;
 
         let sheetData = {};
-        // Insert the basics
-        sheetData.item = baseData.data;
-        sheetData.system = baseData.data.system;
+        // Insert the basics, with the derived data included like the old sheets had
+        sheetData.item = this.item.toObject(false);
+        sheetData.system = sheetData.item.system;
+        sheetData.itemUuid = this.item.uuid;
 
         // Insert necessary misc data
-        sheetData.options = baseData.options;
-        sheetData.cssClass = baseData.cssClass;
-        sheetData.editable = baseData.editable;
-        sheetData.limited = baseData.limited;
-        sheetData.title = baseData.title;
-        sheetData.dtypes = baseData.dtypes;
-        sheetData.sheetEngine = "prosemirror";
+        sheetData.editable = editable;
+        sheetData.limited = this.item.limited;
+        sheetData.owner = this.item.isOwner;
         sheetData.isGM = game.user.isGM;
+        sheetData.rootId = context.rootId;
 
         // Prepare the description editor
-        sheetData.richDescription = await TextEditor.enrichHTML(sheetData.system.description, { async: true, secrets: sheetData.editable });
+        sheetData.richDescription = await TextEditor.enrichHTML(sheetData.system.description, { secrets: editable, relativeTo: this.item });
 
         // Add structural sheet stuff
         let currencyOptions = {};
@@ -85,55 +95,69 @@ export class Ironclaw2EItemSheet extends ItemSheet {
     /* -------------------------------------------- */
 
     /** @override */
-    setPosition(options = {}) {
-        const position = super.setPosition(options);
-        const sheetBody = this.element.find(".sheet-body");
-        const bodyHeight = position.height - 192;
-        sheetBody.css("height", bodyHeight);
-        return position;
+    async _onFirstRender(context, options) {
+        await super._onFirstRender(context, options);
+        // Actors can be dropped onto the sheet, the outer element stays the same between renders so this is only done once
+        this.element.addEventListener("dragover", event => event.preventDefault());
+        this.element.addEventListener("drop", this._onDrop.bind(this));
     }
 
-    /* -------------------------------------------- */
-
     /** @override */
-    activateListeners(html) {
-        super.activateListeners(html);
+    async _onRender(context, options) {
+        await super._onRender(context, options);
+
+        // Open the remembered tab, or the first one if the remembered tab isn't on this sheet
+        const tabs = Array.from(this.element.querySelectorAll('.tabs [data-group="primary"][data-tab]'), x => x.dataset.tab);
+        if (tabs.length > 0) {
+            const tab = (tabs.includes(this.tabGroups.primary) ? this.tabGroups.primary : (tabs.includes(Ironclaw2EItemSheet.INITIAL_TAB) ? Ironclaw2EItemSheet.INITIAL_TAB : tabs[0]));
+            this.changeTab(tab, "primary", { force: true, updatePosition: false });
+        }
 
         // Everything below here is only needed if the sheet is editable
-        if (!this.options.editable) return;
+        if (!this.isEditable) return;
 
-        // Gift special handlers 
-        html.find('.add-new-special').click(this._onAddNewSpecial.bind(this));
-        html.find('.delete-special-option').click(this._onDeleteSpecial.bind(this));
-        html.find('.copy-special-settings').click(this._onCopySpecialSettings.bind(this));
-        html.find('.copy-all-aspects').click(this._onCopyAllAspects.bind(this));
-        html.find('.convert-to-magic').click(this._onConvertToMagic.bind(this));
-
-        html.find('.change-setting-mode').change(this._onChangeSpecialOption.bind(this));
-        html.find('.special-change-field').change(this._onChangeSpecialField.bind(this));
-        html.find('.special-change-number').change(this._onChangeSpecialNumber.bind(this));
-        html.find('.special-change-boolean').change(this._onChangeSpecialBoolean.bind(this));
-
-        html.find('.vehicle-captain-reset').change(this._onVehicleCaptainReset.bind(this));
-
-        // Spell attack handlers
-        html.find('.add-spell-attack').click(this._onAddSpellAttack.bind(this));
-        html.find('.delete-spell-attack').click(this._onDeleteSpellAttack.bind(this));
-        html.find('.spell-attack-field').change(this._onChangeSpellAttackField.bind(this));
-        html.find('.spell-attack-boolean').change(this._onChangeSpellAttackField.bind(this));
-        html.find('.add-spell-tier').click(this._onAddSpellTier.bind(this));
-        html.find('.delete-spell-tier').click(this._onDeleteSpellTier.bind(this));
-        html.find('.spell-tier-field').change(this._onChangeSpellTierField.bind(this));
-        html.find('.spell-tier-number').change(this._onChangeSpellTierField.bind(this));
+        // Gift special settings and spell attacks are saved through their own item functions instead of the sheet form
+        const changeHandlers = {
+            ".change-setting-mode": this._onChangeSpecialOption,
+            ".special-change-field": this._onChangeSpecialField,
+            ".special-change-number": this._onChangeSpecialNumber,
+            ".special-change-boolean": this._onChangeSpecialBoolean,
+            ".spell-attack-field": this._onChangeSpellAttackField,
+            ".spell-attack-boolean": this._onChangeSpellAttackField,
+            ".spell-tier-field": this._onChangeSpellTierField,
+            ".spell-tier-number": this._onChangeSpellTierField
+        };
+        for (const [selector, handler] of Object.entries(changeHandlers)) {
+            for (const element of this.element.querySelectorAll(selector)) {
+                element.addEventListener("change", event => {
+                    event.stopPropagation(); // Keep the sheet form from also submitting the change
+                    handler.call(this, event);
+                });
+            }
+        }
     }
 
     /**
-     * Convert a gift into a magic gift, after confirmation
-     * @param {Event} event
-     * @private
+     * Only submit the actual item fields, the special setting and spell attack inputs are handled separately
+     * @override
      */
-    async _onConvertToMagic(event) {
-        event.preventDefault();
+    _processFormData(event, form, formData) {
+        const data = super._processFormData(event, form, formData);
+        const allowed = {};
+        for (const key of ["name", "img", "system"]) {
+            if (key in data) allowed[key] = data[key];
+        }
+        return allowed;
+    }
+
+    /* -------------------------------------------- */
+    /* Click actions, called with the sheet as this  */
+    /* -------------------------------------------- */
+
+    /**
+     * Convert a gift into a magic gift, after confirmation
+     */
+    static async _onConvertToMagic(event, target) {
         const confirmation = await popupConfirmationBox("ironclaw2e.dialog.convertMagicGift.title", "ironclaw2e.dialog.convertMagicGift.header", "ironclaw2e.dialog.convert",
             { "itemname": this.item.name, "defaultbutton": "two" });
         if (!confirmation.confirmed) return;
@@ -147,24 +171,100 @@ export class Ironclaw2EItemSheet extends ItemSheet {
 
     /**
      * Add a new spell attack to a magic gift
-     * @param {Event} event
-     * @private
      */
-    _onAddSpellAttack(event) {
-        event.preventDefault();
+    static _onAddSpellAttack(event, target) {
         this.item.spellAddAttack();
     }
 
     /**
      * Delete a spell attack from a magic gift
-     * @param {Event} event
-     * @private
      */
-    _onDeleteSpellAttack(event) {
-        event.preventDefault();
-        const index = parseInt($(event.currentTarget).closest(".spell-attack").data("attackIndex"));
-        this.item.spellDeleteAttack(index);
+    static _onDeleteSpellAttack(event, target) {
+        this.item.spellDeleteAttack(getElementIndex(target, ".spell-attack", "attackIndex"));
     }
+
+    /**
+     * Add a new success tier to a spell attack
+     */
+    static _onAddSpellTier(event, target) {
+        this.item.spellAddTier(getElementIndex(target, ".spell-attack", "attackIndex"));
+    }
+
+    /**
+     * Delete a success tier from a spell attack
+     */
+    static _onDeleteSpellTier(event, target) {
+        const [attackindex, tierindex] = getSpellTierIndices(target);
+        this.item.spellDeleteTier(attackindex, tierindex);
+    }
+
+    /**
+     * Add a new special option to a gift
+     */
+    static _onAddNewSpecial(event, target) {
+        this.item.giftAddSpecialSetting();
+    }
+
+    /**
+     * Delete a special option from a gift
+     */
+    static _onDeleteSpecial(event, target) {
+        this.item.giftDeleteSpecialSetting(getElementIndex(target, ".special-option", "specialIndex"));
+    }
+
+    /**
+     * Copy this gift's special settings to every other gift in the world with the same name, after confirmation
+     */
+    static async _onCopySpecialSettings(event, target) {
+        if (!game.user.isGM) return;
+        const confirmed = await popupDialogForm({
+            "title": game.i18n.localize("ironclaw2e.dialog.copyItem.title"),
+            "content": `<div class="ironclaw2e ironclaw2e-dialog"><p class="dialog-message">${game.i18n.format("ironclaw2e.dialog.copyItem.copySpecial", { "name": Handlebars.escapeExpression(this.item.name) })}</p></div>`,
+            "label": "ironclaw2e.dialog.copy"
+        });
+        if (!confirmed) return;
+        // Only copy these settings and replace existing ones if confirmed
+        const gifts = getAllItemsInWorld(this.item.type);
+        gifts.delete(this.item);
+        ui.notifications.info("ironclaw2e.ui.itemUpdateInProgress", { localize: true, permanent: true });
+        for (let gift of gifts) {
+            if (gift.name === this.item.name) {
+                console.log(gift); // Log all potential changes to console, just in case
+                await gift.update({ "system.specialSettings": this.item.system.specialSettings });
+            }
+        }
+        ui.notifications.info("ironclaw2e.ui.itemUpdateComplete", { localize: true, permanent: true });
+    }
+
+    /**
+     * Copy all of this item's data to every other item of the same type in the world with the same name, after confirmation
+     */
+    static async _onCopyAllAspects(event, target) {
+        if (!game.user.isGM) return;
+        const confirmed = await popupDialogForm({
+            "title": game.i18n.localize("ironclaw2e.dialog.copyItem.title"),
+            "content": `<div class="ironclaw2e ironclaw2e-dialog"><p class="dialog-message">${game.i18n.format("ironclaw2e.dialog.copyItem.copyAll", { "name": Handlebars.escapeExpression(this.item.name) })}</p></div>`,
+            "label": "ironclaw2e.dialog.copy"
+        });
+        if (!confirmed) return;
+        // Only copy the item data and replace existing ones if confirmed
+        const items = getAllItemsInWorld(this.item.type);
+        items.delete(this.item);
+        // Grab the source data only
+        const sorsa = this.item._source;
+        ui.notifications.info("ironclaw2e.ui.itemUpdateInProgress", { localize: true, permanent: true });
+        for (let item of items) {
+            if (item.name === this.item.name) {
+                console.log(item); // Log all potential changes to console, just in case
+                await item.update({ "system": sorsa.system, "img": sorsa.img });
+            }
+        }
+        ui.notifications.info("ironclaw2e.ui.itemUpdateComplete", { localize: true, permanent: true });
+    }
+
+    /* -------------------------------------------- */
+    /* Change handlers                               */
+    /* -------------------------------------------- */
 
     /**
      * Change a field in a spell attack
@@ -172,46 +272,10 @@ export class Ironclaw2EItemSheet extends ItemSheet {
      * @private
      */
     _onChangeSpellAttackField(event) {
-        event.preventDefault();
-        event.stopPropagation();
         const element = event.currentTarget;
-        const index = parseInt($(element).closest(".spell-attack").data("attackIndex"));
+        const index = getElementIndex(element, ".spell-attack", "attackIndex");
         const value = element.type === "checkbox" ? element.checked : element.value;
         this.item.spellChangeAttackField(index, element.dataset.field, value);
-    }
-
-    /**
-     * Get the spell attack and success tier indices of a tier element
-     * @param {HTMLElement} element
-     * @returns {number[]}
-     * @private
-     */
-    _getSpellTierIndices(element) {
-        const attackindex = parseInt($(element).closest(".spell-attack").data("attackIndex"));
-        const tierindex = parseInt($(element).closest(".spell-tier").data("tierIndex"));
-        return [attackindex, tierindex];
-    }
-
-    /**
-     * Add a new success tier to a spell attack
-     * @param {Event} event
-     * @private
-     */
-    _onAddSpellTier(event) {
-        event.preventDefault();
-        const attackindex = parseInt($(event.currentTarget).closest(".spell-attack").data("attackIndex"));
-        this.item.spellAddTier(attackindex);
-    }
-
-    /**
-     * Delete a success tier from a spell attack
-     * @param {Event} event
-     * @private
-     */
-    _onDeleteSpellTier(event) {
-        event.preventDefault();
-        const [attackindex, tierindex] = this._getSpellTierIndices(event.currentTarget);
-        this.item.spellDeleteTier(attackindex, tierindex);
     }
 
     /**
@@ -220,10 +284,8 @@ export class Ironclaw2EItemSheet extends ItemSheet {
      * @private
      */
     _onChangeSpellTierField(event) {
-        event.preventDefault();
-        event.stopPropagation();
         const element = event.currentTarget;
-        const [attackindex, tierindex] = this._getSpellTierIndices(element);
+        const [attackindex, tierindex] = getSpellTierIndices(element);
         let value = element.value;
         if (element.type === "number") {
             value = parseInt(value);
@@ -232,8 +294,59 @@ export class Ironclaw2EItemSheet extends ItemSheet {
         this.item.spellChangeTierField(attackindex, tierindex, element.dataset.field, value);
     }
 
-    /** @inheritdoc */
+    /**
+     * Handle the change of a setting mode
+     * @param {Event} event Originating event
+     * @private
+     */
+    _onChangeSpecialOption(event) {
+        const index = getElementIndex(event.currentTarget, ".special-option", "specialIndex");
+        this.item.giftChangeSpecialSetting(index, event.currentTarget.value);
+    }
+
+    /**
+     * Handle change in a text field special setting
+     * @param {Event} event Originating event
+     * @private
+     */
+    _onChangeSpecialField(event) {
+        const index = getElementIndex(event.currentTarget, ".special-option", "specialIndex");
+        this.item.giftChangeSpecialField(index, event.currentTarget.name, event.currentTarget.value);
+    }
+
+    /**
+     * Handle change in a number field special setting
+     * @param {Event} event Originating event
+     * @private
+     */
+    _onChangeSpecialNumber(event) {
+        const index = getElementIndex(event.currentTarget, ".special-option", "specialIndex");
+        const value = parseInt(event.currentTarget.value);
+        if (isNaN(value)) return;
+        this.item.giftChangeSpecialField(index, event.currentTarget.name, value);
+    }
+
+    /**
+     * Handle change in a boolean special setting
+     * @param {Event} event Originating event
+     * @private
+     */
+    _onChangeSpecialBoolean(event) {
+        const index = getElementIndex(event.currentTarget, ".special-option", "specialIndex");
+        this.item.giftChangeSpecialField(index, event.currentTarget.name, event.currentTarget.checked);
+    }
+
+    /* -------------------------------------------- */
+    /* Drag and drop                                 */
+    /* -------------------------------------------- */
+
+    /**
+     * Handle something being dropped onto the sheet
+     * @param {DragEvent} event
+     * @private
+     */
     _onDrop(event) {
+        if (!this.isEditable) return;
         const data = TextEditor.getDragEventData(event);
 
         if (data.type === "Actor") {
@@ -267,142 +380,24 @@ export class Ironclaw2EItemSheet extends ItemSheet {
         }
         return false;
     }
+}
 
-    /**
-     * Handle the addition of a new special option
-     * @param {Event} event Originationg event
-     */
-    _onAddNewSpecial(event) {
-        this.item.giftAddSpecialSetting();
-    }
+/**
+ * Get the index stored on the closest list entry of an element
+ * @param {HTMLElement} element The element inside the list entry
+ * @param {string} selector Selector of the list entry
+ * @param {string} key The dataset key holding the index
+ * @returns {number}
+ */
+function getElementIndex(element, selector, key) {
+    return parseInt(element.closest(selector)?.dataset[key]);
+}
 
-    /**
-     * Handle the deletion of a special option
-     * @param {Event} event Originationg event
-     */
-    _onDeleteSpecial(event) {
-        const li = $(event.currentTarget).parents(".special-option");
-        const index = li.data("special-index");
-        this.item.giftDeleteSpecialSetting(index);
-        //li.slideUp(200, () => this.render(false));
-    }
-
-    /**
-     * Handle the copying of Special Settings
-     * @param {Event} event Originationg event
-     */
-    async _onCopySpecialSettings(event) {
-        if (game.user.isGM) {
-            // Pop a dialog to confirm
-            const confirmed = await popupDialogForm({
-                "title": game.i18n.localize("ironclaw2e.dialog.copyItem.title"),
-                "content": `<div class="ironclaw2e ironclaw2e-dialog"><p class="dialog-message">${game.i18n.format("ironclaw2e.dialog.copyItem.copySpecial", { "name": Handlebars.escapeExpression(this.item.name) })}</p></div>`,
-                "label": "ironclaw2e.dialog.copy"
-            });
-            if (!confirmed) return;
-            // Only copy these settings and replace existing ones if confirmed
-            const gifts = getAllItemsInWorld(this.item.type);
-            gifts.delete(this.item);
-            ui.notifications.info("ironclaw2e.ui.itemUpdateInProgress", { localize: true, permanent: true });
-            for (let gift of gifts) {
-                if (gift.name === this.item.name) {
-                    console.log(gift); // Log all potential changes to console, just in case
-                    await gift.update({ "system.specialSettings": this.item.system.specialSettings });
-                }
-            }
-            ui.notifications.info("ironclaw2e.ui.itemUpdateComplete", { localize: true, permanent: true });
-        }
-    }
-
-    /**
-     * Handle the copying of item data
-     * @param {Event} event Originationg event
-     */
-    async _onCopyAllAspects(event) {
-        if (game.user.isGM) {
-            // Pop a dialog to confirm
-            const confirmed = await popupDialogForm({
-                "title": game.i18n.localize("ironclaw2e.dialog.copyItem.title"),
-                "content": `<div class="ironclaw2e ironclaw2e-dialog"><p class="dialog-message">${game.i18n.format("ironclaw2e.dialog.copyItem.copyAll", { "name": Handlebars.escapeExpression(this.item.name) })}</p></div>`,
-                "label": "ironclaw2e.dialog.copy"
-            });
-            if (!confirmed) return;
-            // Only copy the item data and replace existing ones if confirmed
-            const items = getAllItemsInWorld(this.item.type);
-            items.delete(this.item);
-            // Grab the source data only
-            const sorsa = this.item._source;
-            ui.notifications.info("ironclaw2e.ui.itemUpdateInProgress", { localize: true, permanent: true });
-            for (let item of items) {
-                if (item.name === this.item.name) {
-                    console.log(item); // Log all potential changes to console, just in case
-                    await item.update({ "system": sorsa.system, "img": sorsa.img });
-                }
-            }
-            ui.notifications.info("ironclaw2e.ui.itemUpdateComplete", { localize: true, permanent: true });
-        }
-    }
-
-    /**
-     * Handle the change of a setting mode
-     * @param {Event} event Originationg event
-     */
-    _onChangeSpecialOption(event) {
-        event.preventDefault();
-        const li = $(event.currentTarget).parents(".special-option");
-        const index = li.data("special-index");
-        const option = event.currentTarget.value;
-        this.item.giftChangeSpecialSetting(index, option);
-    }
-
-    /**
-     * Handle change in a text field special setting
-     * @param {any} event
-     */
-    _onChangeSpecialField(event) {
-        event.preventDefault();
-        const li = $(event.currentTarget).parents(".special-option");
-        const index = li.data("special-index");
-        const name = event.currentTarget.name;
-        const value = event.currentTarget.value;
-        //console.log(`${name}: ${value}`);
-        this.item.giftChangeSpecialField(index, name, value);
-    }
-
-    /**
-     * Handle change in a number field special setting
-     * @param {any} event
-     */
-    _onChangeSpecialNumber(event) {
-        event.preventDefault();
-        const li = $(event.currentTarget).parents(".special-option");
-        const index = li.data("special-index");
-        const name = event.currentTarget.name;
-        const value = parseInt(event.currentTarget.value);
-        if (typeof value !== "number") return;
-        this.item.giftChangeSpecialField(index, name, value);
-    }
-
-    /**
-     * Handle change in a boolean special setting
-     * @param {any} event
-     */
-    _onChangeSpecialBoolean(event) {
-        event.preventDefault();
-        const li = $(event.currentTarget).parents(".special-option");
-        const index = li.data("special-index");
-        const name = event.currentTarget.name;
-        const value = event.currentTarget.checked;
-        this.item.giftChangeSpecialField(index, name, value);
-    }
-
-    /**
-     * Handle reseting the vehicle's default crew
-     * @param {Event} event   The originating change event
-     * @private
-     */
-    _onVehicleCaptainReset(event) {
-        event.preventDefault();
-        //TODO
-    }
+/**
+ * Get the spell attack and success tier indices of a tier element
+ * @param {HTMLElement} element
+ * @returns {number[]}
+ */
+function getSpellTierIndices(element) {
+    return [getElementIndex(element, ".spell-attack", "attackIndex"), getElementIndex(element, ".spell-tier", "tierIndex")];
 }

@@ -16,6 +16,7 @@
  - The World Settings, Coinage Settings and Wildcard Template Settings menus and the README/Changelog viewer now use Foundry's newer window style (ApplicationV2), with the save buttons in a footer that stays visible while scrolling
  - The Coinage Settings reset button now keeps the menu open and shows the default values instead of closing it
  - Removed the system's Tours (settings, character sheet, weapon sheet and gift sheet), which no longer worked on current Foundry
+ - Item sheets now use Foundry's newer sheet style (ApplicationV2); the sheet body fills the window and scrolls on its own, and the description uses the newer editor
 
 ### 14.0.3
  - Fixed weapon effect conditions (e.g. Grappled) showing as "undefined" on the damage card and not being added through the soak buttons
