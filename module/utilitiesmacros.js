@@ -6,6 +6,7 @@ import { Ironclaw2EItem } from "./item/item.js";
 import { getRangeBandFromDistance } from "./systeminfo.js";
 import { hasConditionsIronclaw } from "./conditions.js";
 import { CardinalDiceRoller, copyToRollTNDialog, rerollDialog } from "./dicerollers.js";
+import { LIGHT_THEME_CLASSES } from "./theme.js";
 const { renderTemplate } = foundry.applications.handlebars;
 
 /* -------------------------------------------- */
@@ -209,6 +210,7 @@ export async function requestRollPopup(readydice = "", readygifts = "", tnnum = 
     const dialogContent = await renderTemplate("systems/ironclaw2e/templates/popup/request-popup.html", templateData);
 
     const data = await foundry.applications.api.DialogV2.wait({
+        classes: [...LIGHT_THEME_CLASSES],
         window: { title: "ironclaw2e.dialog.requestRoll.requestRollHeader" },
         position: { width: 600 },
         content: dialogContent,
@@ -821,6 +823,7 @@ async function pickAttackWeapon(actor) {
 
     const options = weapons.map(x => `<option value="${x.value}">${Handlebars.escapeExpression(x.name)}</option>`).join("");
     const picked = await foundry.applications.api.DialogV2.wait({
+        classes: [...LIGHT_THEME_CLASSES],
         window: { title: "ironclaw2e.dialog.attackDefense.title" },
         content: `<div class="form-group"><label>${game.i18n.format("ironclaw2e.dialog.attackDefense.pickWeapon", { "name": Handlebars.escapeExpression(actor.name) })}</label><select name="weapon">${options}</select></div>`,
         buttons: [{

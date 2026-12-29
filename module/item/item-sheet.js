@@ -1,6 +1,7 @@
 import { CommonSystemInfo, getRangeDistanceFromBand, getSpecialSettingsRerolls, getThreatRanges } from "../systeminfo.js";
 import { getAllItemsInWorld, popupConfirmationBox, popupDialogForm } from "../helpers.js";
 import { getConditionSelectObject } from "../conditions.js";
+import { LIGHT_THEME_CLASSES } from "../theme.js";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
@@ -12,7 +13,7 @@ const TextEditor = foundry.applications.ux.TextEditor.implementation;
 export class Ironclaw2EItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
     static DEFAULT_OPTIONS = {
-        classes: ["ironclaw2e", "sheet", "item", "themed", "theme-light"], // The system's sheet styles are made for the light theme
+        classes: ["ironclaw2e", "sheet", "item", ...LIGHT_THEME_CLASSES],
         position: { width: 720, height: 600 },
         window: { resizable: true },
         form: { submitOnChange: true },
