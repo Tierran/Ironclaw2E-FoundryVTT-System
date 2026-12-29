@@ -17,6 +17,7 @@ import { CardinalDiceRoller, rollTargetNumberOneLine, rollVariableOneLine } from
 import { rollHighestOneLine } from "../dicerollers.js";
 import { copyToRollTNDialog } from "../dicerollers.js";
 import { Ironclaw2EActor } from "../actor/actor.js";
+import { LIGHT_THEME_CLASSES } from "../theme.js";
 const { renderTemplate } = foundry.applications.handlebars;
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
 
@@ -678,6 +679,7 @@ export class Ironclaw2EItem extends Item {
 
         const options = choices.map(x => `<option value="${x.value}">${Handlebars.escapeExpression(x.label)}</option>`).join("");
         const picked = await foundry.applications.api.DialogV2.wait({
+            classes: [...LIGHT_THEME_CLASSES],
             window: { title: game.i18n.format("ironclaw2e.dialog.spellAttack.title", { "name": this.name }) },
             content: `<div class="form-group"><label>${game.i18n.localize("ironclaw2e.dialog.spellAttack.label")}</label><select name="spellattack">${options}</select></div>`,
             buttons: [{

@@ -2,6 +2,7 @@ import { Ironclaw2EActor } from "./actor/actor.js";
 import { Ironclaw2EItem } from "./item/item.js";
 import { checkIfDisadvantagedIronclaw, hasConditionsIronclaw } from "./conditions.js";
 import { CommonSystemInfo, getRangeDistanceFromBand, getRangeMinMaxFromBand, getRangeDiceFromDistance, getRangeBandFromDistance } from "./systeminfo.js";
+import { LIGHT_THEME_CLASSES } from "./theme.js";
 const { Ray } = foundry.canvas.geometry;
 
 /* -------------------------------------------- */
@@ -1335,6 +1336,7 @@ export async function popupConfirmationBox(title, message, button, { localize = 
 export async function popupDialogForm({ title, content, label = "ironclaw2e.dialog.roll", cancelLabel = "ironclaw2e.dialog.cancel", focus = "", defaultCancel = false, width = null, read = null } = {}) {
     read ??= form => new foundry.applications.ux.FormDataExtended(form).object;
     const data = await foundry.applications.api.DialogV2.wait({
+        classes: [...LIGHT_THEME_CLASSES],
         window: { title },
         position: (width ? { width } : {}),
         content,

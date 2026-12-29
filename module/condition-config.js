@@ -1,4 +1,5 @@
 import { CommonConditionInfo } from "./conditions.js";
+import { LIGHT_THEME_CLASSES } from "./theme.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -16,6 +17,7 @@ export function getHudHiddenConditions() {
 export class ConditionSettingsConfig extends HandlebarsApplicationMixin(ApplicationV2) {
     static DEFAULT_OPTIONS = {
         id: "ironclaw2e-condition-config",
+        classes: [...LIGHT_THEME_CLASSES],
         tag: "form",
         window: {
             title: "ironclaw2e.config.conditionConfig.menuName",

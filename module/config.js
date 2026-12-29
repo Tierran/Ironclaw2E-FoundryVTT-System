@@ -1,4 +1,5 @@
 import { CommonSystemInfo } from "./systeminfo.js";
+import { LIGHT_THEME_CLASSES } from "./theme.js";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /**
@@ -17,7 +18,7 @@ export class WorldSettingsConfig extends HandlebarsApplicationMixin(ApplicationV
     static DEFAULT_OPTIONS = {
         id: "world-settings-config",
         tag: "form",
-        classes: ["ironclaw2e-settings-config"],
+        classes: ["ironclaw2e-settings-config", ...LIGHT_THEME_CLASSES],
         window: {
             title: "ironclaw2e.config.worldConfig.menuLabel",
             icon: "fas fa-globe",
@@ -102,7 +103,7 @@ export class CoinageSettingsConfig extends HandlebarsApplicationMixin(Applicatio
     static DEFAULT_OPTIONS = {
         id: "coinage-settings-config",
         tag: "form",
-        classes: ["ironclaw2e-settings-config"],
+        classes: ["ironclaw2e-settings-config", ...LIGHT_THEME_CLASSES],
         window: {
             title: "ironclaw2e.config.coinageConfig.menuLabel",
             icon: "fas fa-coins",
@@ -280,7 +281,7 @@ export class WildcardTemplateConfig extends HandlebarsApplicationMixin(Applicati
     static DEFAULT_OPTIONS = {
         id: "wildcard-template-config",
         tag: "form",
-        classes: ["ironclaw2e-settings-config"],
+        classes: ["ironclaw2e-settings-config", ...LIGHT_THEME_CLASSES],
         window: {
             title: "ironclaw2e.config.wildcardTemplateConfig.menuLabel",
             icon: "fas fa-dice",

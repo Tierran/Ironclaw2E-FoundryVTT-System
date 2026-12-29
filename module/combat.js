@@ -1,5 +1,6 @@
 import { checkIfDefeatedIronclaw, checkIfDisadvantagedIronclaw } from "./conditions.js";
 import { getDistanceBetweenPositions } from "./helpers.js";
+import { LIGHT_THEME_CLASSES } from "./theme.js";
 const { CombatTracker } = foundry.applications.sidebar.tabs;
 
 /**
@@ -453,6 +454,7 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 export class Ironclaw2ECombatTrackerConfig extends HandlebarsApplicationMixin(ApplicationV2) {
     static DEFAULT_OPTIONS = {
         id: "ironclaw2e-combat-config",
+        classes: [...LIGHT_THEME_CLASSES],
         tag: "form",
         window: {
             title: "COMBAT.Settings",

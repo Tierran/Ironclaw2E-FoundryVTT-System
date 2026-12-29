@@ -1,3 +1,4 @@
+import { LIGHT_THEME_CLASSES } from "./theme.js";
 const TextEditor = foundry.applications.ux.TextEditor.implementation;
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -24,7 +25,7 @@ export class IronclawDocumentationViewer extends HandlebarsApplicationMixin(Appl
     })();
 
     static DEFAULT_OPTIONS = {
-        classes: ["ironclaw2e-document-viewer", "markdown"],
+        classes: ["ironclaw2e-document-viewer", "markdown", ...LIGHT_THEME_CLASSES],
         window: {
             title: "ironclaw2e.documentViewer.defaultTitle",
             icon: "fas fa-book",
